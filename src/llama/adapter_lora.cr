@@ -104,16 +104,6 @@ module Llama
       @handle
     end
 
-    # :nodoc:
-    def register_attachment(context : Context) : Nil
-      @attachments_mutex.synchronize do
-        ensure_open!
-        unless @attachments.any?(&.value.try(&.same?(context)))
-          @attachments << WeakRef.new(context)
-        end
-      end
-    end
-
     # Reserves the native handle until an attachment either commits or fails.
     # :nodoc:
     def begin_attachment! : AttachmentLease

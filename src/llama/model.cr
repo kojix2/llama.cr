@@ -456,24 +456,6 @@ module Llama
       end
     end
 
-    # Registers a native context owned by this model.
-    # :nodoc:
-    def register_child(context : Context) : Nil
-      @children_mutex.synchronize do
-        ensure_open!
-        register_child_locked(context)
-      end
-    end
-
-    # Registers a native LoRA adapter owned by this model.
-    # :nodoc:
-    def register_child(adapter : AdapterLora) : Nil
-      @children_mutex.synchronize do
-        ensure_open!
-        register_child_locked(adapter)
-      end
-    end
-
     # Removes a closed child from the ownership registry.
     # :nodoc:
     def unregister_child(child : Context | AdapterLora) : Nil
@@ -511,11 +493,7 @@ module Llama
         end
         contexts = @contexts.compact_map(&.value)
         adapters = @adapters_lora.compact_map(&.value)
-        # Closing prevents a context operation that is between setting its
-        # local running flag and registering with the model from proceeding.
-        # Do not inspect Context#busy? while holding this mutex: Context#close
-        # unregisters itself while holding its operation mutex, so taking the
-        # locks in the opposite order here would permit a close/close deadlock.
+        # Block new model-backed operations before releasing the lock to close the children.
         @lifecycle_state = LifecycleState::Closing
         closing_started = true
       end

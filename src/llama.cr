@@ -485,11 +485,6 @@ module Llama
   end
 
   # :nodoc:
-  def self.register_model
-    acquire_model_slot
-  end
-
-  # :nodoc:
   def self.unregister_model
     @@backend_mutex.synchronize do
       @@live_model_count -= 1 if @@live_model_count > 0

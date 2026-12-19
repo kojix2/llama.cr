@@ -19,7 +19,7 @@ module Llama
       end
       prompt_seconds = (Time.instant - prompt_started).total_seconds
 
-      chain = @options.sampling.build(@model.vocab)
+      chain = @options.sampling.build(@vocab)
       decoder = StreamingDecoder.new
       detector = StopDetector.new(@options.stop, @options.include_stop)
       sampled = [] of Token
@@ -36,7 +36,7 @@ module Llama
         end
 
         token = chain.sample(@context)
-        if @model.vocab.eog?(token)
+        if @vocab.eog?(token)
           finish_reason = FinishReason::EndOfGeneration
           break
         end

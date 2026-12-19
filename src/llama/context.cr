@@ -234,12 +234,6 @@ module Llama
       @closing || @handle.null?
     end
 
-    # Returns whether a high-level operation currently owns this context.
-    # :nodoc:
-    def busy? : Bool
-      @operation_mutex.synchronize { !@operation_owner.nil? || @native_active }
-    end
-
     # Returns a checked native handle for internal wrapper use.
     # :nodoc:
     def unsafe_handle! : LibLlama::LlamaContext*
@@ -576,12 +570,7 @@ module Llama
     # - Llama::TokenizationError if the prompt cannot be tokenized
     # - Llama::Sampler::Error if sampling fails
     def generate_with_sampler(prompt : String, sampler : SamplerChain, max_tokens : Int32 = 128) : String
-      operation_started = false
-      begin_operation!
-      operation_started = true
-      generate_with_sampler_impl(prompt, sampler, max_tokens)
-    ensure
-      end_operation! if operation_started
+      with_operation { generate_with_sampler_impl(prompt, sampler, max_tokens) }
     end
 
     private def generate_with_sampler_impl(prompt : String, sampler : SamplerChain, max_tokens : Int32) : String
@@ -871,12 +860,7 @@ module Llama
     # - Llama::Context::Error if text generation fails
     # - Llama::TokenizationError if the prompt cannot be tokenized
     def generate(prompt : String, max_tokens : Int32 = 128, temperature : Float32 = 0.8) : String
-      operation_started = false
-      begin_operation!
-      operation_started = true
-      generate_impl(prompt, max_tokens, temperature)
-    ensure
-      end_operation! if operation_started
+      with_operation { generate_impl(prompt, max_tokens, temperature) }
     end
 
     private def generate_impl(prompt : String, max_tokens : Int32, temperature : Float32) : String
@@ -922,22 +906,17 @@ module Llama
     # context/model lease used by generation.
     # :nodoc:
     def with_operation(& : -> T) : T forall T
-      operation_started = false
       begin_operation!
-      operation_started = true
-      yield
-    ensure
-      end_operation! if operation_started
+      begin
+        yield
+      ensure
+        end_operation!
+      end
     end
 
     # Generates a typed result through the shared high-level engine.
     def complete(prompt : String, options : GenerationOptions = GenerationOptions.new, &block : GenerationChunk ->) : Generation
-      operation_started = false
-      begin_operation!
-      operation_started = true
-      Generator.new(self, options).generate(prompt, &block)
-    ensure
-      end_operation! if operation_started
+      with_operation { Generator.new(self, options).generate(prompt, &block) }
     end
 
     def complete(prompt : String, options : GenerationOptions = GenerationOptions.new) : Generation
