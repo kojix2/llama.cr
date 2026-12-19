@@ -555,17 +555,11 @@ Shard version <code>0.13368.0</code> targets llama.cpp build <code>b13368</code>
     <use href="#octicon-link"/>
   </svg>
 </a>1. Install llama.cpp</h3>
-<p>macOS (Homebrew)</p>
+<p>Download and extract the <a href="https://github.com/ggml-org/llama.cpp/releases/tag/b13368">b13368 release archive</a>
+for your platform. On macOS, you can also use <a href="https://formulae.brew.sh/formula/llama.cpp">Homebrew</a>
+when it provides v1.2.0.</p>
 <pre><code class="language-sh">brew install llama.cpp
-export LLAMA_LIB_DIR=&quot;$(brew --prefix llama.cpp)/lib&quot;</code></pre>
-<p>Linux (prebuilt release matching this shard version)</p>
-<pre><code class="language-sh">VERSION=&quot;$(shards version)&quot;
-BUILD=&quot;$(echo &quot;$VERSION&quot; | sed -E 's/^0\.([0-9]+)\.[0-9]+$/\1/')&quot;
-LLAMA_BUILD=&quot;b${BUILD}&quot;
-curl -L &quot;https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_BUILD}/llama-${LLAMA_BUILD}-bin-ubuntu-x64.tar.gz&quot; -o llama.tar.gz
-tar -xzf llama.tar.gz
-sudo cp llama-${LLAMA_BUILD}/*.so* /usr/local/lib/
-sudo ldconfig</code></pre>
+export LLAMA_LIB_DIR=&quot;$(brew --prefix)/lib&quot;</code></pre>
 <h3><a id="2.-add-to-your-project" class="anchor" href="#2.-add-to-your-project">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
@@ -574,44 +568,40 @@ sudo ldconfig</code></pre>
 <pre><code class="language-yaml">dependencies:
   llama:
     github: kojix2/llama.cr
-    version: 0.&lt;build&gt;.&lt;patch&gt;</code></pre>
-<p>Then run:</p>
-<pre><code class="language-sh">shards install</code></pre>
-<p>Pin an exact version because llama.cpp updates can include breaking changes between build numbers.</p>
-<h3><a id="3.-build-and-run" class="anchor" href="#3.-build-and-run">
+    branch: main</code></pre>
+<p>Then run <code>shards install</code>. For reproducible builds, pin a shard tag or commit
+that matches your llama.cpp build.</p>
+<h3><a id="3.-build-and-run-from-the-llama.cr-checkout" class="anchor" href="#3.-build-and-run-from-the-llama.cr-checkout">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
-</a>3. Build and run</h3>
-<p>Linux:</p>
-<pre><code class="language-sh">export LLAMA_LIB_DIR=/path/to/llama.cpp/lib
+</a>3. Build and run from the llama.cr checkout</h3>
+<pre><code class="language-sh"># For release archives, use the extracted directory containing the libraries.
+LLAMA_LIB_DIR=${LLAMA_LIB_DIR:-/path/to/llama-b13368}
 LIBRARY_PATH=&quot;$LLAMA_LIB_DIR&quot; crystal build examples/simple.cr \
   --link-flags &quot;-L$LLAMA_LIB_DIR -Wl,-rpath,$LLAMA_LIB_DIR -lllama -lggml&quot;
-LD_LIBRARY_PATH=&quot;$LLAMA_LIB_DIR&quot; ./simple --model models/tiny_model.gguf</code></pre>
-<p>macOS:</p>
-<pre><code class="language-sh">export LLAMA_LIB_DIR=/path/to/llama.cpp/lib
-LIBRARY_PATH=&quot;$LLAMA_LIB_DIR&quot; crystal build examples/simple.cr \
-  --link-flags &quot;-L$LLAMA_LIB_DIR -Wl,-rpath,$LLAMA_LIB_DIR -lllama -lggml&quot;
-DYLD_LIBRARY_PATH=&quot;$LLAMA_LIB_DIR&quot; ./simple --model models/tiny_model.gguf</code></pre>
-<p>If backend auto-detection fails in newer llama.cpp builds, set <code>GGML_BACKEND_PATH</code> to a backend shared library file (not a directory), for example:</p>
-<pre><code class="language-sh">export GGML_BACKEND_PATH=&quot;$LLAMA_LIB_DIR/libggml-cpu-haswell.so&quot;</code></pre>
+
+# Linux
+LD_LIBRARY_PATH=&quot;$LLAMA_LIB_DIR&quot; ./simple --model /path/to/model.gguf
+# macOS
+DYLD_LIBRARY_PATH=&quot;$LLAMA_LIB_DIR&quot; ./simple --model /path/to/model.gguf</code></pre>
+<p>If backend auto-detection fails, set <code>GGML_BACKEND_PATH</code> to a backend library
+file for your platform.</p>
+<pre><code class="language-sh">export GGML_BACKEND_PATH=&quot;$LLAMA_LIB_DIR/libggml-cpu-x64.so&quot; # Linux x64 archive</code></pre>
 <details>
 <summary>Advanced setup</summary>
 <p>Build from source:</p>
-<pre><code class="language-sh">git clone https://github.com/ggml-org/llama.cpp.git
+<pre><code class="language-sh">git clone --branch b13368 --depth 1 https://github.com/ggml-org/llama.cpp.git
 cd llama.cpp
-VERSION=&quot;$(shards version ..)&quot;
-BUILD=&quot;$(echo &quot;$VERSION&quot; | sed -E 's/^0\.([0-9]+)\.[0-9]+$/\1/')&quot;
-LLAMA_BUILD=&quot;b${BUILD}&quot;
-git checkout &quot;${LLAMA_BUILD}&quot;
-mkdir build &amp;&amp; cd build
-cmake .. &amp;&amp; cmake --build . --config Release
-sudo cmake --install . &amp;&amp; sudo ldconfig</code></pre>
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+sudo cmake --install build
+sudo ldconfig # Linux</code></pre>
 <p>Example for local development/tests:</p>
 <pre><code class="language-sh">MODEL_PATH=/path/to/model.gguf \
 LIBRARY_PATH=&quot;$LLAMA_LIB_DIR&quot; \
 LD_LIBRARY_PATH=&quot;$LLAMA_LIB_DIR&quot; \
-GGML_BACKEND_PATH=&quot;$LLAMA_LIB_DIR/libggml-cpu-haswell.so&quot; \
+GGML_BACKEND_PATH=&quot;$LLAMA_LIB_DIR/libggml-cpu-x64.so&quot; \
 crystal spec</code></pre>
 </details>
 <h3><a id="obtaining-gguf-model-files" class="anchor" href="#obtaining-gguf-model-files">
@@ -684,13 +674,10 @@ buffered so it is not emitted unless <code>include_stop</code> is enabled.</p>
     puts <span class="s">&quot;\n</span><span class="i">#{</span>result.finish_reason<span class="i">}</span><span class="s">&quot;</span>
   <span class="k">end</span>
 <span class="k">end</span></code></pre>
-<p><code>Session</code> keeps a canonical transcript between calls. Call <code>reset</code> to start a
-new sequence. <code>snapshot</code>, <code>restore</code>, <code>save</code>, and <code>load</code> validate the model and
-native version before changing that transcript. Snapshots store canonical text,
-not native KV-cache bytes. <code>transcript_token_count</code> counts logical transcript
-tokens; the compatibility method <code>used_tokens</code> is also a tokenizer result and
-does not report native KV occupancy. Only one generation may use a session at a
-time.</p>
+<p><code>Session</code> keeps a transcript between calls. Call <code>reset</code> to start a new sequence.
+<code>snapshot</code> and <code>save</code> capture the transcript. <code>restore</code> and <code>load</code> validate the
+snapshot before replacing it. <code>transcript_token_count</code> and <code>used_tokens</code> report
+tokenizer counts. A session runs one generation at a time.</p>
 <p>A streamed <code>GenerationChunk</code> is a text-delivery unit. UTF-8 buffering and stop
 prefix detection mean it need not correspond one-to-one with a sampled token.
 Its <code>token</code> is the most recent token that triggered delivery and its <code>index</code> is
@@ -774,31 +761,25 @@ compatibility entry points.</p>
     <use href="#octicon-link"/>
   </svg>
 </a>Resource Lifetime</h3>
-<p>Native-backed objects provide an idempotent <code>free</code> method. Prefer the block APIs
-shown above for deterministic cleanup. For longer-lived resources, call <code>free</code>
-in an <code>ensure</code> block and release dependencies before their owners:</p>
+<p>Prefer the block APIs for deterministic cleanup. For longer-lived resources, call
+<code>close</code> in an <code>ensure</code> block.</p>
 <pre><code class="language-crystal">model <span class="o">=</span> <span class="t">Llama</span><span class="t">::</span><span class="t">Model</span>.new(<span class="s">&quot;/path/to/model.gguf&quot;</span>)
-context <span class="o">=</span> model.context
-
 <span class="k">begin</span>
+  context <span class="o">=</span> model.context
   puts context.generate(<span class="s">&quot;Once upon a time&quot;</span>)
 <span class="k">ensure</span>
-  context.free
-  model.free
+  model.close
 <span class="k">end</span></code></pre>
-<p>Release samplers and adapters before contexts, and contexts before models.
-Samplers added to a <code>SamplerChain</code> are released with the chain.</p>
+<p>Closing a model closes its contexts before its LoRA adapters. Detach an adapter
+or close its contexts before closing the adapter. A <code>SamplerChain</code> releases the
+samplers added to it.</p>
 <h3><a id="backend-lifetime" class="anchor" href="#backend-lifetime">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
 </a>Backend Lifetime</h3>
-<p><code>Llama.init</code> is called automatically when a model or context is created, so most
-applications do not need to call it manually.</p>
-<p><code>Llama.uninit</code> is optional and usually not needed. It is intended only for
-controlled teardown after all <code><a href="Llama/Model.html">Llama::Model</a></code> and <code><a href="Llama/Context.html">Llama::Context</a></code> instances have
-been finalized. Calling it while models or contexts are still alive raises an
-error, because their finalizers may still need the llama.cpp backend.</p>
+<p>Loading a model initializes the backend automatically. <code>Llama.uninit</code> is
+optional and raises while models or contexts remain open.</p>
 <h3><a id="saved-state-compatibility" class="anchor" href="#saved-state-compatibility">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
@@ -806,9 +787,8 @@ error, because their finalizers may still need the llama.cpp backend.</p>
 </a>Saved State Compatibility</h3>
 <p>llama.cpp v1.2.0 (b13368) uses session format 11 and sequence-state format 4.
 Recreate native state files from v0.4.0 (b10809), which used formats 10 and 3.
-<code>Session</code> snapshots require a matching snapshot format, model fingerprint,
-and native version string. Recreate snapshots made with an earlier version
-of llama.cpp.</p>
+<code>Session</code> snapshots save the transcript and require a matching snapshot format,
+model fingerprint, and native version string.</p>
 <p>See <a href="assets/UPSTREAM_CHANGES.md">the upstream API changes</a> for the migration details.</p>
 <h3><a id="advanced-sampling" class="anchor" href="#advanced-sampling">
   <svg class="octicon-link" aria-hidden="true">
@@ -894,15 +874,15 @@ puts info.system_info</code></pre>
     <use href="#octicon-link"/>
   </svg>
 </a>Examples</h2>
-<p>The <code>examples</code> directory contains sample code demonstrating various features:</p>
+<p>See <a href="examples/README.md">the examples guide</a> for build and run commands.</p>
 <ul>
 <li><code>simple.cr</code> - Basic text generation</li>
 <li><code>minimal.cr</code> - Minimal use of the high-level generation API</li>
 <li><code>chat.cr</code> - Chat conversations with models</li>
 <li><code>streaming.cr</code> - UTF-8-safe streamed generation with a session</li>
-<li><code>embedding.cr</code> - Single-batch normalized sentence embeddings</li>
+<li><code>embedding.cr</code> - Batched normalized sentence embeddings</li>
 <li><code>tokenize.cr</code> - Tokenization and vocabulary features</li>
-<li><code>server.cr</code> - HTTP streaming server (uses <code>examples/shard.yml</code>)</li>
+<li><code>server.cr</code> - Browser chat server with client-side response animation</li>
 </ul>
 <h2><a id="api-documentation" class="anchor" href="#api-documentation">
   <svg class="octicon-link" aria-hidden="true">
