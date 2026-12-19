@@ -122,6 +122,24 @@ C_PROBE = <<-'C'
       PRINT_OFFSET(llama_model_tensor_buft_override, pattern);
       PRINT_OFFSET(llama_model_tensor_buft_override, buft);
       PRINT_FIELD_SIZE(llama_model_tensor_buft_override, buft);
+
+      PRINT_SIZE(llama_opt_params);
+      PRINT_OFFSET(llama_opt_params, n_ctx_train);
+      PRINT_OFFSET(llama_opt_params, param_filter);
+      PRINT_OFFSET(llama_opt_params, param_filter_ud);
+      PRINT_OFFSET(llama_opt_params, get_opt_pars);
+      PRINT_OFFSET(llama_opt_params, get_opt_pars_ud);
+      PRINT_OFFSET(llama_opt_params, optimizer_type);
+      PRINT_SIZE(ggml_opt_optimizer_params);
+      PRINT_OFFSET(ggml_opt_optimizer_params, adamw);
+      PRINT_OFFSET(ggml_opt_optimizer_params, adamw.alpha);
+      PRINT_OFFSET(ggml_opt_optimizer_params, adamw.beta1);
+      PRINT_OFFSET(ggml_opt_optimizer_params, adamw.beta2);
+      PRINT_OFFSET(ggml_opt_optimizer_params, adamw.eps);
+      PRINT_OFFSET(ggml_opt_optimizer_params, adamw.wd);
+      PRINT_OFFSET(ggml_opt_optimizer_params, sgd);
+      PRINT_OFFSET(ggml_opt_optimizer_params, sgd.alpha);
+      PRINT_OFFSET(ggml_opt_optimizer_params, sgd.wd);
       return 0;
   }
   C
@@ -236,6 +254,23 @@ def crystal_layout : Hash(String, Int32)
     "llama_model_tensor_buft_override.pattern"           => offsetof(Llama::LibLlama::LlamaModelTensorBuftOverride, @pattern),
     "llama_model_tensor_buft_override.buft"              => offsetof(Llama::LibLlama::LlamaModelTensorBuftOverride, @buft),
     "llama_model_tensor_buft_override.buft.sizeof"       => sizeof(typeof(Llama::LibLlama::LlamaModelTensorBuftOverride.new.buft)),
+    "llama_opt_params.sizeof"                            => sizeof(Llama::LibLlama::LlamaOptParams),
+    "llama_opt_params.n_ctx_train"                       => offsetof(Llama::LibLlama::LlamaOptParams, @n_ctx_train),
+    "llama_opt_params.param_filter"                      => offsetof(Llama::LibLlama::LlamaOptParams, @param_filter),
+    "llama_opt_params.param_filter_ud"                   => offsetof(Llama::LibLlama::LlamaOptParams, @param_filter_ud),
+    "llama_opt_params.get_opt_pars"                      => offsetof(Llama::LibLlama::LlamaOptParams, @get_opt_pars),
+    "llama_opt_params.get_opt_pars_ud"                   => offsetof(Llama::LibLlama::LlamaOptParams, @get_opt_pars_ud),
+    "llama_opt_params.optimizer_type"                    => offsetof(Llama::LibLlama::LlamaOptParams, @optimizer_type),
+    "ggml_opt_optimizer_params.sizeof"                   => sizeof(Llama::LibLlama::GgmlOptOptimizerParams),
+    "ggml_opt_optimizer_params.adamw"                    => offsetof(Llama::LibLlama::GgmlOptOptimizerParams, @adamw),
+    "ggml_opt_optimizer_params.adamw.alpha"              => offsetof(Llama::LibLlama::GgmlOptOptimizerParams, @adamw) + offsetof(Llama::LibLlama::GgmlOptAdamwParams, @alpha),
+    "ggml_opt_optimizer_params.adamw.beta1"              => offsetof(Llama::LibLlama::GgmlOptOptimizerParams, @adamw) + offsetof(Llama::LibLlama::GgmlOptAdamwParams, @beta1),
+    "ggml_opt_optimizer_params.adamw.beta2"              => offsetof(Llama::LibLlama::GgmlOptOptimizerParams, @adamw) + offsetof(Llama::LibLlama::GgmlOptAdamwParams, @beta2),
+    "ggml_opt_optimizer_params.adamw.eps"                => offsetof(Llama::LibLlama::GgmlOptOptimizerParams, @adamw) + offsetof(Llama::LibLlama::GgmlOptAdamwParams, @eps),
+    "ggml_opt_optimizer_params.adamw.wd"                 => offsetof(Llama::LibLlama::GgmlOptOptimizerParams, @adamw) + offsetof(Llama::LibLlama::GgmlOptAdamwParams, @wd),
+    "ggml_opt_optimizer_params.sgd"                      => offsetof(Llama::LibLlama::GgmlOptOptimizerParams, @sgd),
+    "ggml_opt_optimizer_params.sgd.alpha"                => offsetof(Llama::LibLlama::GgmlOptOptimizerParams, @sgd) + offsetof(Llama::LibLlama::GgmlOptSgdParams, @alpha),
+    "ggml_opt_optimizer_params.sgd.wd"                   => offsetof(Llama::LibLlama::GgmlOptOptimizerParams, @sgd) + offsetof(Llama::LibLlama::GgmlOptSgdParams, @wd),
   }
 end
 
@@ -287,4 +322,4 @@ ensure
   File.delete?(executable_path)
 end
 
-puts "ABI layouts match for model/context/quantization parameters, embeddings, performance counters, and buffer overrides"
+puts "ABI layouts match for model, context, quantization and training parameters, embeddings, performance counters, and buffer overrides"

@@ -33,4 +33,24 @@ describe "require llama/raw" do
     params.abort_callback.pointer.null?.should be_true
     params.abort_callback_data.null?.should be_true
   end
+
+  it "reads the native log callback and its user data" do
+    Llama::LibLlama.llama_log_get(out original_callback, out original_user_data)
+    begin
+      callback = Llama::LibLlama::GgmlLogCallback.new { |_level, _message, _data| }
+      marker = 1
+      Llama::LibLlama.llama_log_set(callback, pointerof(marker))
+
+      Llama::LibLlama.llama_log_get(out native_callback, out native_user_data)
+      native_callback.should eq(callback.pointer)
+      native_user_data.should eq(pointerof(marker).as(Void*))
+    ensure
+      callback = Llama::LibLlama::GgmlLogCallback.new(original_callback, Pointer(Void).null)
+      Llama::LibLlama.llama_log_set(callback, original_user_data)
+    end
+  end
+
+  it "exposes the native filter that accepts all training parameters" do
+    Llama::LibLlama.llama_opt_param_filter_all(nil, nil).should be_true
+  end
 end

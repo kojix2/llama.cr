@@ -25,6 +25,8 @@ module Llama
     type LlamaSampler = Void*
     type LlamaAdapterLora = Void*
     type LlamaBatchExt = Void*
+    type GgufContext = Void
+    type GgmlTensor = Void
     # Opaque C FILE, distinct from a Crystal IO or file descriptor.
     type CFile = Void
 
@@ -473,6 +475,14 @@ module Llama
     fun llama_memory_can_shift(mem : LlamaMemoryT) : Bool
 
     # Model Functions
+    alias LlamaModelSetTensorData = Proc(GgmlTensor*, Void*, Void)
+    fun llama_model_init_from_user(
+      metadata : GgufContext*,
+      set_tensor_data : LlamaModelSetTensorData,
+      user_data : Void*,
+      params : LlamaModelParams,
+    ) : LlamaModel*
+
     fun llama_model_load_from_file(path_model : LibC::Char*, params : LlamaModelParams) : LlamaModel*
     fun llama_model_load_from_file_ptr(file : CFile*, params : LlamaModelParams) : LlamaModel*
     fun llama_model_load_from_splits(paths : LibC::Char**, n_paths : LibC::SizeT, params : LlamaModelParams) : LlamaModel*
@@ -554,6 +564,7 @@ module Llama
     fun llama_n_batch(ctx : LlamaContext*) : UInt32
     fun llama_n_ubatch(ctx : LlamaContext*) : UInt32
     fun llama_n_seq_max(ctx : LlamaContext*) : UInt32
+    fun llama_n_rs_seq(ctx : LlamaContext*) : UInt32
     fun llama_encode(ctx : LlamaContext*, batch : LlamaBatch) : Int32
     fun llama_decode(ctx : LlamaContext*, batch : LlamaBatch) : Int32
     fun llama_batch_ext_init(ctx : LlamaContext*) : LlamaBatchExt*
@@ -691,8 +702,10 @@ module Llama
     fun llama_print_system_info : LibC::Char*
     # Define the callback type for logging
     alias GgmlLogCallback = Proc(Int32, LibC::Char*, Void*, Void)
+    # The callback output is one C function pointer. A Crystal Proc also stores closure data.
+    fun llama_log_get(log_callback : Void**, user_data : Void**) : Void
     fun llama_log_set(log_callback : GgmlLogCallback, user_data : Void*) : Void
-    # Omit llama_batch_get_one: deprecated-style helper that borrows token memory.
+    # llama_batch_get_one is deprecated and borrows token memory.
     fun llama_batch_init(n_tokens : Int32, embd : Int32, n_seq_max : Int32) : LlamaBatch
     fun llama_batch_free(batch : LlamaBatch) : Void
 
@@ -724,5 +737,59 @@ module Llama
     fun llama_perf_sampler(chain : LlamaSampler*) : LlamaPerfSamplerData
     fun llama_perf_sampler_print(chain : LlamaSampler*) : Void
     fun llama_perf_sampler_reset(chain : LlamaSampler*) : Void
+
+    # Training
+    type GgmlOptContext = Void
+    type GgmlOptDataset = Void
+    type GgmlOptResult = Void
+
+    enum GgmlOptOptimizerType
+      ADAMW
+      SGD
+      COUNT
+    end
+
+    struct GgmlOptAdamwParams
+      alpha : Float32
+      beta1 : Float32
+      beta2 : Float32
+      eps : Float32
+      wd : Float32
+    end
+
+    struct GgmlOptSgdParams
+      alpha : Float32
+      wd : Float32
+    end
+
+    struct GgmlOptOptimizerParams
+      adamw : GgmlOptAdamwParams
+      sgd : GgmlOptSgdParams
+    end
+
+    alias LlamaOptParamFilter = Proc(GgmlTensor*, Void*, Bool)
+    alias GgmlOptGetOptimizerParams = Proc(Void*, GgmlOptOptimizerParams)
+    alias GgmlOptEpochCallback = Proc(Bool, GgmlOptContext*, GgmlOptDataset*, GgmlOptResult*, Int64, Int64, Int64, Void)
+
+    struct LlamaOptParams
+      n_ctx_train : UInt32
+      param_filter : LlamaOptParamFilter
+      param_filter_ud : Void*
+      get_opt_pars : GgmlOptGetOptimizerParams
+      get_opt_pars_ud : Void*
+      optimizer_type : GgmlOptOptimizerType
+    end
+
+    fun llama_opt_param_filter_all(tensor : GgmlTensor*, user_data : Void*) : Bool
+    fun llama_opt_init(ctx : LlamaContext*, model : LlamaModel*, params : LlamaOptParams) : Void
+    fun llama_opt_epoch(
+      ctx : LlamaContext*,
+      dataset : GgmlOptDataset*,
+      result_train : GgmlOptResult*,
+      result_eval : GgmlOptResult*,
+      idata_split : Int64,
+      callback_train : GgmlOptEpochCallback,
+      callback_eval : GgmlOptEpochCallback,
+    ) : Void
   end
 end

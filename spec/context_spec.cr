@@ -104,6 +104,7 @@ describe Llama::Context do
 
       context.n_seq_max.should be_a(UInt32)
       context.n_seq_max.should be > 0
+      Llama::LibLlama.llama_n_rs_seq(context.unsafe_handle!).should eq(0_u32)
 
       context.n_threads.should be_a(Int32)
       context.n_threads.should be >= 0
