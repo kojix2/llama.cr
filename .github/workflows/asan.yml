@@ -18,7 +18,7 @@ jobs:
       SMALL_MODEL_SHA256: 6151b1929d7f5aa3385d9ddef3393e55587c0a55de661562322bc51dfda93a04
       LORA_MODEL_SHA256: 9fecc3b3cd76bba89d504f29b616eedf7da85b96540e490ca5824d3f7d2776a0
       TINY_ADAPTER_SHA256: 6e1f26287818774005fdc97ea9fb116c89740cf25dd9775e142432791a048bac
-      LLAMA_COMMIT: cd959bae99ff4bed22bef2604f45241c09bbb8c8
+      LLAMA_COMMIT: 7b923e60af99239b876f33c192b736623ab573cf
       ASAN_OPTIONS: detect_leaks=0:strict_string_checks=1
 
     steps:
@@ -41,7 +41,9 @@ jobs:
           git clone --depth 1 --branch "$LLAMA_VERSION" https://github.com/ggml-org/llama.cpp.git llama.cpp
           test "$(git -C llama.cpp rev-parse HEAD)" = "$LLAMA_COMMIT"
           cmake -S llama.cpp -B llama.cpp/build -G Ninja \
-            -DBUILD_SHARED_LIBS=ON -DLLAMA_CURL=OFF -DGGML_NATIVE=OFF \
+            -DBUILD_SHARED_LIBS=ON -DGGML_NATIVE=OFF -DLLAMA_OPENSSL=OFF \
+            -DLLAMA_BUILD_COMMON=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_TOOLS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_APP=OFF \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_C_FLAGS='-fsanitize=address -fno-omit-frame-pointer' \
             -DCMAKE_CXX_FLAGS='-fsanitize=address -fno-omit-frame-pointer'

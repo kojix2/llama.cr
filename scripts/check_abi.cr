@@ -11,6 +11,11 @@ C_PROBE = <<-'C'
   #define PRINT_FIELD_SIZE(type, field) printf(#type "." #field ".sizeof=%zu\n", sizeof(((struct type *) 0)->field))
 
   int main(void) {
+      PRINT_SIZE(llama_model_imatrix_data);
+      PRINT_OFFSET(llama_model_imatrix_data, name);
+      PRINT_OFFSET(llama_model_imatrix_data, data);
+      PRINT_OFFSET(llama_model_imatrix_data, size);
+
       PRINT_SIZE(llama_model_quantize_params);
       PRINT_OFFSET(llama_model_quantize_params, nthread);
       PRINT_OFFSET(llama_model_quantize_params, ftype);
@@ -27,6 +32,17 @@ C_PROBE = <<-'C'
       PRINT_OFFSET(llama_model_quantize_params, tt_overrides);
       PRINT_OFFSET(llama_model_quantize_params, prune_layers);
       PRINT_OFFSET(llama_model_quantize_params, max_buf_size);
+      PRINT_OFFSET(llama_model_quantize_params, activations);
+      PRINT_OFFSET(llama_model_quantize_params, statistics);
+      PRINT_OFFSET(llama_model_quantize_params, stats_schema);
+      PRINT_OFFSET(llama_model_quantize_params, target_bpw);
+      PRINT_FIELD_SIZE(llama_model_quantize_params, target_bpw);
+      PRINT_OFFSET(llama_model_quantize_params, target_size);
+      PRINT_FIELD_SIZE(llama_model_quantize_params, target_size);
+      PRINT_OFFSET(llama_model_quantize_params, state_file);
+      PRINT_OFFSET(llama_model_quantize_params, target_exclude);
+      PRINT_OFFSET(llama_model_quantize_params, abort_callback);
+      PRINT_OFFSET(llama_model_quantize_params, abort_callback_data);
 
       PRINT_SIZE(llama_model_params);
       PRINT_OFFSET(llama_model_params, devices);
@@ -69,13 +85,14 @@ C_PROBE = <<-'C'
       PRINT_OFFSET(llama_context_params, yarn_beta_fast);
       PRINT_OFFSET(llama_context_params, yarn_beta_slow);
       PRINT_OFFSET(llama_context_params, yarn_orig_ctx);
-      PRINT_OFFSET(llama_context_params, defrag_thold);
       PRINT_OFFSET(llama_context_params, cb_eval);
       PRINT_OFFSET(llama_context_params, cb_eval_user_data);
       PRINT_OFFSET(llama_context_params, type_k);
       PRINT_OFFSET(llama_context_params, type_v);
       PRINT_OFFSET(llama_context_params, moe_cache_size);
       PRINT_FIELD_SIZE(llama_context_params, moe_cache_size);
+      PRINT_OFFSET(llama_context_params, moe_cache_cpu_share);
+      PRINT_FIELD_SIZE(llama_context_params, moe_cache_cpu_share);
       PRINT_OFFSET(llama_context_params, abort_callback);
       PRINT_OFFSET(llama_context_params, abort_callback_data);
       PRINT_OFFSET(llama_context_params, embeddings);
@@ -111,6 +128,10 @@ C_PROBE = <<-'C'
 
 def crystal_layout : Hash(String, Int32)
   {
+    "llama_model_imatrix_data.sizeof"                    => sizeof(Llama::LibLlama::LlamaModelImatrixData),
+    "llama_model_imatrix_data.name"                      => offsetof(Llama::LibLlama::LlamaModelImatrixData, @name),
+    "llama_model_imatrix_data.data"                      => offsetof(Llama::LibLlama::LlamaModelImatrixData, @data),
+    "llama_model_imatrix_data.size"                      => offsetof(Llama::LibLlama::LlamaModelImatrixData, @size),
     "llama_model_quantize_params.sizeof"                 => sizeof(Llama::LibLlama::LlamaModelQuantizeParams),
     "llama_model_quantize_params.nthread"                => offsetof(Llama::LibLlama::LlamaModelQuantizeParams, @nthread),
     "llama_model_quantize_params.ftype"                  => offsetof(Llama::LibLlama::LlamaModelQuantizeParams, @ftype),
@@ -127,6 +148,17 @@ def crystal_layout : Hash(String, Int32)
     "llama_model_quantize_params.tt_overrides"           => offsetof(Llama::LibLlama::LlamaModelQuantizeParams, @tensor_types),
     "llama_model_quantize_params.prune_layers"           => offsetof(Llama::LibLlama::LlamaModelQuantizeParams, @prune_layers),
     "llama_model_quantize_params.max_buf_size"           => offsetof(Llama::LibLlama::LlamaModelQuantizeParams, @max_buf_size),
+    "llama_model_quantize_params.activations"            => offsetof(Llama::LibLlama::LlamaModelQuantizeParams, @activations),
+    "llama_model_quantize_params.statistics"             => offsetof(Llama::LibLlama::LlamaModelQuantizeParams, @statistics),
+    "llama_model_quantize_params.stats_schema"           => offsetof(Llama::LibLlama::LlamaModelQuantizeParams, @stats_schema),
+    "llama_model_quantize_params.target_bpw"             => offsetof(Llama::LibLlama::LlamaModelQuantizeParams, @target_bpw),
+    "llama_model_quantize_params.target_bpw.sizeof"      => sizeof(typeof(Llama::LibLlama::LlamaModelQuantizeParams.new.target_bpw)),
+    "llama_model_quantize_params.target_size"            => offsetof(Llama::LibLlama::LlamaModelQuantizeParams, @target_size),
+    "llama_model_quantize_params.target_size.sizeof"     => sizeof(typeof(Llama::LibLlama::LlamaModelQuantizeParams.new.target_size)),
+    "llama_model_quantize_params.state_file"             => offsetof(Llama::LibLlama::LlamaModelQuantizeParams, @state_file),
+    "llama_model_quantize_params.target_exclude"         => offsetof(Llama::LibLlama::LlamaModelQuantizeParams, @target_exclude),
+    "llama_model_quantize_params.abort_callback"         => offsetof(Llama::LibLlama::LlamaModelQuantizeParams, @abort_callback),
+    "llama_model_quantize_params.abort_callback_data"    => offsetof(Llama::LibLlama::LlamaModelQuantizeParams, @abort_callback_data),
     "llama_model_params.sizeof"                          => sizeof(Llama::LibLlama::LlamaModelParams),
     "llama_model_params.devices"                         => offsetof(Llama::LibLlama::LlamaModelParams, @devices),
     "llama_model_params.tensor_buft_overrides"           => offsetof(Llama::LibLlama::LlamaModelParams, @tensor_buft_overrides),
@@ -167,13 +199,14 @@ def crystal_layout : Hash(String, Int32)
     "llama_context_params.yarn_beta_fast"                => offsetof(Llama::LibLlama::LlamaContextParams, @yarn_beta_fast),
     "llama_context_params.yarn_beta_slow"                => offsetof(Llama::LibLlama::LlamaContextParams, @yarn_beta_slow),
     "llama_context_params.yarn_orig_ctx"                 => offsetof(Llama::LibLlama::LlamaContextParams, @yarn_orig_ctx),
-    "llama_context_params.defrag_thold"                  => offsetof(Llama::LibLlama::LlamaContextParams, @defrag_thold),
     "llama_context_params.cb_eval"                       => offsetof(Llama::LibLlama::LlamaContextParams, @cb_eval),
     "llama_context_params.cb_eval_user_data"             => offsetof(Llama::LibLlama::LlamaContextParams, @cb_eval_user_data),
     "llama_context_params.type_k"                        => offsetof(Llama::LibLlama::LlamaContextParams, @type_k),
     "llama_context_params.type_v"                        => offsetof(Llama::LibLlama::LlamaContextParams, @type_v),
     "llama_context_params.moe_cache_size"                => offsetof(Llama::LibLlama::LlamaContextParams, @moe_cache_size),
     "llama_context_params.moe_cache_size.sizeof"         => sizeof(typeof(Llama::LibLlama::LlamaContextParams.new.moe_cache_size)),
+    "llama_context_params.moe_cache_cpu_share"           => offsetof(Llama::LibLlama::LlamaContextParams, @moe_cache_cpu_share),
+    "llama_context_params.moe_cache_cpu_share.sizeof"    => sizeof(typeof(Llama::LibLlama::LlamaContextParams.new.moe_cache_cpu_share)),
     "llama_context_params.abort_callback"                => offsetof(Llama::LibLlama::LlamaContextParams, @abort_callback),
     "llama_context_params.abort_callback_data"           => offsetof(Llama::LibLlama::LlamaContextParams, @abort_callback_data),
     "llama_context_params.embeddings"                    => offsetof(Llama::LibLlama::LlamaContextParams, @embeddings),

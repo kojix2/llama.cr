@@ -39,6 +39,18 @@ describe "Llama with model" do
     puts "  - Attention heads: #{model.n_head}"
   end
 
+  it "queries SWA layers and handles absent metadata arrays through the native API" do
+    Llama::Model.open(MODEL_PATH) do |model|
+      handle = model.unsafe_handle!
+      swa_layers = Llama::LibLlama.llama_model_n_layer_swa(handle)
+      swa_layers.should be >= 0
+      swa_layers.should be <= model.n_layer
+      key = "llama.cr.spec.missing"
+      Llama::LibLlama.llama_model_meta_arr_n(handle, key).should eq(-1)
+      Llama::LibLlama.llama_model_meta_arr_str(handle, key, 0).null?.should be_true
+    end
+  end
+
   it "loads the model with each lazy loading mode" do
     {Llama::LazyMode::AUTO, Llama::LazyMode::OFF, Llama::LazyMode::ON}.each do |lazy_mode|
       model = Llama::Model.new(MODEL_PATH, lazy_mode: lazy_mode)

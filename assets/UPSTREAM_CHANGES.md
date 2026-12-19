@@ -1,3 +1,39 @@
+# llama.cpp v1.2.0 migration
+
+Shard version `0.13368.0` targets llama.cpp v1.2.0 and build `b13368`.
+Both tags point to `7b923e60af99239b876f33c192b736623ab573cf`. The previous
+target was v0.9.0 (`b12110`). [Release notes](https://github.com/ggml-org/llama.cpp/releases/tag/v1.2.0) ·
+[Upstream comparison](https://github.com/ggml-org/llama.cpp/compare/b12110...b13368)
+
+## Native API
+
+- `llama_context_params` drops `defrag_thold` and adds
+  `moe_cache_cpu_share` after `moe_cache_size`. The native default keeps
+  the share at zero.
+- `llama_model_quantize_params` gains activation and statistics data,
+  target size and bit rate controls, a state file, type exclusions, and
+  an abort callback. The ABI probe checks the updated layouts and the
+  raw specs call the native quantization defaults by value.
+- `Llama::LibLlama` exposes the new SWA and string-array metadata queries,
+  the DFlash and NextN model and context APIs, extended batch device rows,
+  and the PTQ1_0 file type. Upstream removed `llama_set_warmup`.
+- llama.cpp deprecates its native `llama_batch` API and keeps compatibility
+  entry points for existing callers. The Crystal `Batch` API uses those
+  entry points. New raw callers can use `llama_batch_ext_*` with `llama_process`.
+- `llama_detokenize` returns `INT32_MIN` if its result exceeds the native
+  size limit. `Vocab#detokenize` raises `Llama::Error` for that result.
+
+## Runtime and packaging
+
+The vendored ggml headers track ggml v1.3.0. CI verifies both official archive
+digests and builds the ASan libraries from the pinned source commit.
+`Llama.check_compatibility!` accepts `1.2.0` for stable builds and
+`1.2.0-dev` for the build archives.
+
+The native format numbers are 11 for sessions and 4 for sequence state.
+`Session` snapshot restoration requires the same snapshot format, model
+fingerprint, and reported native version string as the saved snapshot.
+
 # llama.cpp v0.9.0 migration
 
 The previous target was v0.4.0 / b10809

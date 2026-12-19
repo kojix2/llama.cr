@@ -40,6 +40,14 @@ module Llama
       PLAMO3 = 8
     end
 
+    struct LlamaModelImatrixData
+      name : LibC::Char*
+      data : Float32*
+      size : LibC::SizeT
+    end
+
+    alias GgmlAbortCallback = Proc(Void*, Bool)
+
     struct LlamaModelQuantizeParams
       nthread : Int32
       ftype : LlamaFtype
@@ -56,6 +64,15 @@ module Llama
       tensor_types : Void*
       prune_layers : Void*
       max_buf_size : LibC::SizeT
+      activations : LlamaModelImatrixData*
+      statistics : LlamaModelImatrixData*
+      stats_schema : LibC::Char**
+      target_bpw : Float32
+      target_size : Int64
+      state_file : LibC::Char*
+      target_exclude : Int32*
+      abort_callback : GgmlAbortCallback
+      abort_callback_data : Void*
     end
 
     fun llama_model_quantize_default_params : LlamaModelQuantizeParams
@@ -171,6 +188,7 @@ module Llama
       MOSTLY_Q1_0      =   40
       MOSTLY_Q2_0      =   41
       MOSTLY_F8_E4M3   =   42
+      MOSTLY_PTQ1_0    =  143
       GUESSED          = 1024
     end
 
@@ -216,6 +234,14 @@ module Llama
     enum LlamaContextType
       DEFAULT = 0
       MTP     = 1
+    end
+
+    enum LlamaDflashVariant
+      NONE     = -1
+      DFLASH   =  0
+      DFLASH2  =  1
+      DSPARK   =  2
+      LILICORR =  3
     end
 
     enum LlamaProcessType
@@ -392,12 +418,12 @@ module Llama
       yarn_beta_fast : Float32
       yarn_beta_slow : Float32
       yarn_orig_ctx : UInt32
-      defrag_thold : Float32
       cb_eval : Void*
       cb_eval_user_data : Void*
       type_k : Int32
       type_v : Int32
       moe_cache_size : LibC::SizeT
+      moe_cache_cpu_share : Float32
       abort_callback : Void*
       abort_callback_data : Void*
       embeddings : Bool
@@ -467,6 +493,7 @@ module Llama
     fun llama_model_n_embd_out(model : LlamaModel*) : Int32
     fun llama_model_n_layer(model : LlamaModel*) : Int32
     fun llama_model_n_layer_nextn(model : LlamaModel*) : Int32
+    fun llama_model_n_layer_swa(model : LlamaModel*) : Int32
     fun llama_model_rope_type(model : LlamaModel*) : LlamaRopeType
     fun llama_model_n_head(model : LlamaModel*) : Int32
     fun llama_model_n_head_kv(model : LlamaModel*) : Int32
@@ -489,7 +516,15 @@ module Llama
     fun llama_model_meta_key_str(key : LlamaModelMetaKey) : LibC::Char*
     fun llama_model_meta_key_by_index(model : LlamaModel*, i : Int32, buf : LibC::Char*, buf_size : LibC::SizeT) : Int32
     fun llama_model_meta_val_str_by_index(model : LlamaModel*, i : Int32, buf : LibC::Char*, buf_size : LibC::SizeT) : Int32
+    fun llama_model_meta_arr_n(model : LlamaModel*, key : LibC::Char*) : Int32
+    fun llama_model_meta_arr_str(model : LlamaModel*, key : LibC::Char*, i : Int32) : LibC::Char*
     fun llama_model_desc(model : LlamaModel*, buf : LibC::Char*, buf_size : LibC::SizeT) : Int32
+
+    # Speculative draft model queries
+    fun llama_model_dflash_variant(model : LlamaModel*) : LlamaDflashVariant
+    fun llama_model_dflash_selector_top_k(model : LlamaModel*) : Int32
+    fun llama_model_target_layer_ids(model : LlamaModel*) : Int32*
+    fun llama_model_target_layer_ids_n(model : LlamaModel*) : UInt32
 
     # State Functions (current API)
     fun llama_state_get_size(ctx : LlamaContext*) : LibC::SizeT
@@ -530,6 +565,8 @@ module Llama
     fun llama_batch_ext_add_seq(batch : LlamaBatchExt*, idx : Int32, seq_id : LlamaSeqId) : Bool
     fun llama_batch_ext_set_embd_token(batch : LlamaBatchExt*, idx : Int32, embd : LlamaEmbd) : Bool
     fun llama_batch_ext_set_embd_state(batch : LlamaBatchExt*, idx : Int32, embd : LlamaEmbd) : Bool
+    fun llama_batch_ext_add_embd_row(batch : LlamaBatchExt*, seq_id : LlamaSeqId, row : Int32) : Int32
+    fun llama_batch_ext_set_embd_state_row(batch : LlamaBatchExt*, idx : Int32, row : Int32) : Bool
     fun llama_batch_ext_set_output_embd(batch : LlamaBatchExt*, idx : Int32, value : Bool) : Bool
     fun llama_batch_ext_set_output_logits(batch : LlamaBatchExt*, idx : Int32, value : Bool) : Bool
     fun llama_batch_ext_set_pos(batch : LlamaBatchExt*, idx : Int32, pos : LlamaPos*) : Bool
@@ -543,7 +580,6 @@ module Llama
     fun llama_get_embeddings(ctx : LlamaContext*) : Float32*
     fun llama_set_causal_attn(ctx : LlamaContext*, causal_attn : Bool) : Void
     fun llama_get_causal_attn(ctx : LlamaContext*) : Bool
-    fun llama_set_warmup(ctx : LlamaContext*, warmup : Bool) : Void
     fun llama_set_abort_callback(ctx : LlamaContext*, abort_callback : Void*, abort_callback_data : Void*) : Void
     fun llama_get_embeddings_ith(ctx : LlamaContext*, i : Int32) : Float32*
     fun llama_get_embeddings_seq(ctx : LlamaContext*, seq_id : LlamaSeqId) : Float32*
@@ -556,6 +592,21 @@ module Llama
     fun llama_get_sampled_candidates_count_ith(ctx : LlamaContext*, i : Int32) : UInt32
     fun llama_pooling_type(ctx : LlamaContext*) : LlamaPoolingType
     fun llama_synchronize(ctx : LlamaContext*) : Void
+
+    # NextN and speculative decoding
+    fun llama_set_embeddings_nextn(ctx : LlamaContext*, value : Bool, masked : Bool) : Void
+    fun llama_set_nextn_layer_offset(ctx : LlamaContext*, offset : Int32) : Void
+    fun llama_get_embeddings_nextn(ctx : LlamaContext*) : Float32*
+    fun llama_get_embeddings_nextn_ith(ctx : LlamaContext*, i : Int32) : Float32*
+    fun llama_set_embeddings_layer_inp(ctx : LlamaContext*, lid : UInt32, value : Bool) : Void
+    fun llama_get_embeddings_layer_inp(ctx : LlamaContext*, lid : UInt32) : Float32*
+    fun llama_set_embeddings_layer_inp_dev(ctx : LlamaContext*, value : Bool) : Void
+    fun llama_supports_embd_row(ctx : LlamaContext*) : Bool
+    fun llama_set_embeddings_nextn_dev(ctx : LlamaContext*, value : Bool) : Bool
+    fun llama_get_embeddings_nextn_rows(ctx : LlamaContext*, row0 : Int64, n_rows : Int64, output : Float32*) : Bool
+    fun llama_set_embeddings_nextn_rows(ctx : LlamaContext*, row0 : Int64, n_rows : Int64, data : Float32*) : Bool
+    fun llama_set_ctx_state_src(ctx : LlamaContext*, ctx_src : LlamaContext*) : Bool
+    fun llama_get_ctx_other(ctx : LlamaContext*) : LlamaContext*
 
     # Sampler Functions
     fun llama_sampler_chain_default_params : LlamaSamplerChainParams

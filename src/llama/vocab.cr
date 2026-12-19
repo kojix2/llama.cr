@@ -78,6 +78,7 @@ module Llama
     #
     # This is the inverse of `tokenize` and should be preferred over joining
     # token text entries when reconstructing generated output.
+    # Raises `Llama::Error` if the result exceeds the supported buffer size.
     def detokenize(tokens : Array(Int32), remove_special : Bool = true, unparse_special : Bool = false) : String
       return "" if tokens.empty?
 
@@ -111,6 +112,7 @@ module Llama
           remove_special,
           unparse_special
         )
+        raise Error.new("Detokenized text is too large") if n == Int32::MIN
       end
 
       if n < 0
