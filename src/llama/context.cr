@@ -35,7 +35,9 @@ module Llama
       moe_cache_size : UInt64 = 0_u64,
     )
       @operation_mutex = Mutex.new
-      @running = false
+      @closing = false
+      @operation_owner = nil.as(Fiber?)
+      @native_active = false
       @model = model
       @adapters_lora = [] of AdapterLora
       @adapter_lora_scales = [] of Float32
@@ -73,14 +75,17 @@ module Llama
         @registered_context = true
         @model.commit_child_creation!(child_lease, self)
       rescue ex
-        @model.cancel_child_creation!(child_lease)
-        unless @handle.null?
-          LibLlama.llama_free(@handle)
-          @handle = Pointer(LibLlama::LlamaContext).null
-        end
-        if @registered_context
-          Llama.unregister_context
-          @registered_context = false
+        begin
+          unless @handle.null?
+            LibLlama.llama_free(@handle)
+            @handle = Pointer(LibLlama::LlamaContext).null
+          end
+          if @registered_context
+            Llama.unregister_context
+            @registered_context = false
+          end
+        ensure
+          @model.cancel_child_creation!(child_lease)
         end
         raise ex
       end
@@ -134,42 +139,42 @@ module Llama
 
     # Returns the context window size (n_ctx)
     def n_ctx : UInt32
-      LibLlama.llama_n_ctx(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_n_ctx(handle) }
     end
 
     # Returns the sequence context window size (n_ctx_seq)
     def n_ctx_seq : UInt32
-      LibLlama.llama_n_ctx_seq(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_n_ctx_seq(handle) }
     end
 
     # Returns the logical batch size (n_batch)
     def n_batch : UInt32
-      LibLlama.llama_n_batch(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_n_batch(handle) }
     end
 
     # Returns the micro-batch size (n_ubatch)
     def n_ubatch : UInt32
-      LibLlama.llama_n_ubatch(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_n_ubatch(handle) }
     end
 
     # Returns the maximum number of sequence IDs per token (n_seq_max)
     def n_seq_max : UInt32
-      LibLlama.llama_n_seq_max(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_n_seq_max(handle) }
     end
 
     # Returns the number of threads used for generation
     def n_threads : Int32
-      LibLlama.llama_n_threads(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_n_threads(handle) }
     end
 
     # Returns the number of threads used for batch processing
     def n_threads_batch : Int32
-      LibLlama.llama_n_threads_batch(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_n_threads_batch(handle) }
     end
 
     # Returns whether this context currently attends only to past tokens.
     def causal_attention? : Bool
-      LibLlama.llama_get_causal_attn(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_get_causal_attn(handle) }
     end
 
     # Changes causal attention between operations. Non-causal attention requires
@@ -213,21 +218,26 @@ module Llama
     # Releases the native context unless a high-level operation is active.
     def close : Nil
       @operation_mutex.synchronize do
-        return if closed?
-        raise BusyError.new(self.class.to_s) if @running
+        return if @handle.null?
+        raise BusyError.new(self.class.to_s) if @closing || @operation_owner || @native_active
+        @closing = true
+      end
+      begin
         cleanup
+      ensure
+        @operation_mutex.synchronize { @closing = false }
       end
     end
 
     # Returns whether the native context has been released.
     def closed? : Bool
-      @handle.null?
+      @closing || @handle.null?
     end
 
     # Returns whether a high-level operation currently owns this context.
     # :nodoc:
     def busy? : Bool
-      @operation_mutex.synchronize { @running }
+      @operation_mutex.synchronize { !@operation_owner.nil? || @native_active }
     end
 
     # Returns a checked native handle for internal wrapper use.
@@ -237,10 +247,32 @@ module Llama
       @handle
     end
 
+    # Keeps the context and its model alive during a native call.
+    # :nodoc:
+    def with_native_handle(& : LibLlama::LlamaContext* -> T) : T forall T
+      ensure_open!
+      @model.with_native_handle do
+        handle = @operation_mutex.synchronize do
+          ensure_open!
+          owner = @operation_owner
+          if @native_active || (owner && !owner.same?(Fiber.current))
+            raise BusyError.new(self.class.to_s)
+          end
+          @native_active = true
+          @handle
+        end
+        begin
+          yield handle
+        ensure
+          @operation_mutex.synchronize { @native_active = false }
+        end
+      end
+    end
+
     private def cleanup
       # Free the context handle
       if @handle && !@handle.null?
-        LibLlama.llama_free(unsafe_handle!)
+        LibLlama.llama_free(@handle)
         @handle = Pointer(LibLlama::LlamaContext).null
         @adapters_lora.each(&.unregister_attachment(self))
         @adapters_lora.clear
@@ -782,7 +814,7 @@ module Llama
     # Returns:
     # - A pointer to the logits array for the specified output, or nil if unavailable
     def logits_ith(i : Int32) : Pointer(Float32)?
-      ptr = LibLlama.llama_get_logits_ith(unsafe_handle!, i)
+      ptr = with_native_handle { |handle| LibLlama.llama_get_logits_ith(handle, i) }
       ptr.null? ? nil : ptr
     end
 
@@ -848,22 +880,23 @@ module Llama
     end
 
     private def begin_operation! : Nil
-      acquired = false
-      @operation_mutex.synchronize do
-        ensure_open!
-        raise BusyError.new(self.class.to_s) if @running
-        @running = true
-        acquired = true
-      end
+      ensure_open!
       @model.begin_operation!
-    rescue ex
-      @operation_mutex.synchronize { @running = false } if acquired
-      raise ex
+      begin
+        @operation_mutex.synchronize do
+          ensure_open!
+          raise BusyError.new(self.class.to_s) if @operation_owner || @native_active
+          @operation_owner = Fiber.current
+        end
+      rescue ex
+        @model.end_operation!
+        raise ex
+      end
     end
 
     private def end_operation! : Nil
+      @operation_mutex.synchronize { @operation_owner = nil }
       @model.end_operation!
-      @operation_mutex.synchronize { @running = false }
     end
 
     # Runs an internal high-level facade operation under the same exclusive
@@ -1018,20 +1051,20 @@ module Llama
     # This method prints performance statistics about the context to STDERR.
     # It's useful for debugging and performance analysis.
     def print_perf
-      LibLlama.llama_perf_context_print(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_perf_context_print(handle) }
     end
 
     # Copies native diagnostic counters, including graph reallocations.
     # Use Generation#usage for application-level timing.
     def perf : LibLlama::LlamaPerfContextData
-      LibLlama.llama_perf_context(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_perf_context(handle) }
     end
 
     # Reset performance counters for this context
     #
     # This method resets all performance counters for the context.
     def reset_perf
-      LibLlama.llama_perf_context_reset(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_perf_context_reset(handle) }
     end
 
     # NOTE: llama_memory_breakdown_print was removed in llama.cpp b9297.
@@ -1162,7 +1195,9 @@ module Llama
     # Raises:
     # - Llama::Context::Error if the control vector cannot be applied
     def apply_adapter_cvec(data : Slice(Float32), n_embd : Int32, il_start : Int32, il_end : Int32) : Int32
-      result = LibLlama.llama_set_adapter_cvec(unsafe_handle!, data, data.size, n_embd, il_start, il_end)
+      result = with_native_handle do |handle|
+        LibLlama.llama_set_adapter_cvec(handle, data, data.size, n_embd, il_start, il_end)
+      end
 
       if result < 0
         error_msg = Llama.format_error(
@@ -1182,7 +1217,7 @@ module Llama
     # Parameters:
     # - enabled: Whether to enable embeddings mode
     def embeddings=(enabled : Bool)
-      LibLlama.llama_set_embeddings(unsafe_handle!, enabled)
+      with_native_handle { |handle| LibLlama.llama_set_embeddings(handle, enabled) }
     end
 
     # Gets the pooling type used for embeddings
@@ -1190,7 +1225,7 @@ module Llama
     # Returns:
     # - The pooling type as a PoolingType enum
     def pooling_type : LibLlama::LlamaPoolingType
-      LibLlama.llama_pooling_type(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_pooling_type(handle) }
     end
 
     # Gets embeddings for the latest output token.
@@ -1217,19 +1252,10 @@ module Llama
     # Raises:
     # - Llama::Context::Error if embeddings mode is not enabled
     def get_embeddings_ith(i : Int32) : Array(Float32)?
-      ptr = LibLlama.llama_get_embeddings_ith(unsafe_handle!, i)
-      return if ptr.null?
-
-      # Get the embedding dimension from the model
-      n_embd = @model.n_embd_out
-
-      # Copy the embeddings to a Crystal array
-      result = Array(Float32).new(n_embd)
-      n_embd.times do |j|
-        result << ptr[j]
+      with_native_handle do |handle|
+        ptr = LibLlama.llama_get_embeddings_ith(handle, i)
+        ptr.null? ? nil : Array(Float32).new(@model.n_embd_out) { |j| ptr[j] }
       end
-
-      result
     end
 
     # Gets the embeddings for a specific sequence
@@ -1243,19 +1269,12 @@ module Llama
     # Raises:
     # - Llama::Context::Error if embeddings mode is not enabled
     def get_embeddings_seq(seq_id : Int32) : Array(Float32)?
-      ptr = LibLlama.llama_get_embeddings_seq(unsafe_handle!, seq_id)
-      return if ptr.null?
+      with_native_handle do |handle|
+        ptr = LibLlama.llama_get_embeddings_seq(handle, seq_id)
+        return if ptr.null?
 
-      # Get the embedding dimension from the model
-      n_embd = @model.n_embd_out
-
-      # Copy the embeddings to a Crystal array
-      result = Array(Float32).new(n_embd)
-      n_embd.times do |i|
-        result << ptr[i]
+        Array(Float32).new(@model.n_embd_out) { |i| ptr[i] }
       end
-
-      result
     end
 
     # Applies the chat template to the given messages and returns the formatted prompt.

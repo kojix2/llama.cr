@@ -151,14 +151,15 @@ module Llama
     # Returns:
     # - The chat template string, or nil if not available
     def chat_template(name : String? = nil) : String?
-      ptr = LibLlama.llama_model_chat_template(unsafe_handle!, name.nil? ? nil : name.to_unsafe)
-      return if ptr.null? # No error, just no template available
-      String.new(ptr)
+      with_native_handle do |handle|
+        ptr = LibLlama.llama_model_chat_template(handle, name.nil? ? nil : name.to_unsafe)
+        ptr.null? ? nil : String.new(ptr)
+      end
     end
 
     # Returns the vocabulary associated with this model
     def vocab : Vocab
-      vocab_ptr = LibLlama.llama_model_get_vocab(unsafe_handle!)
+      vocab_ptr = with_native_handle { |handle| LibLlama.llama_model_get_vocab(handle) }
       if vocab_ptr.null?
         error_msg = Llama.format_error(
           "Failed to get vocabulary",
@@ -172,84 +173,84 @@ module Llama
 
     # Returns the number of parameters in the model
     def n_params : UInt64
-      LibLlama.llama_model_n_params(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_n_params(handle) }
     end
 
     # Returns the number of embedding dimensions in the model
     def n_embd : Int32
-      LibLlama.llama_model_n_embd(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_n_embd(handle) }
     end
 
     # Returns the input embedding dimension used by the model
     def n_embd_inp : Int32
-      LibLlama.llama_model_n_embd_inp(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_n_embd_inp(handle) }
     end
 
     # Returns the output embedding dimension used by the model
     def n_embd_out : Int32
-      LibLlama.llama_model_n_embd_out(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_n_embd_out(handle) }
     end
 
     # Returns the number of layers in the model
     def n_layer : Int32
-      LibLlama.llama_model_n_layer(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_n_layer(handle) }
     end
 
     # Returns the number of next-token-prediction layers in the model.
     def n_layer_nextn : Int32
-      LibLlama.llama_model_n_layer_nextn(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_n_layer_nextn(handle) }
     end
 
     # Returns the model file's quantization type.
     def ftype : LibLlama::LlamaFtype
-      LibLlama.llama_model_ftype(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_ftype(handle) }
     end
 
     # Returns the number of attention heads in the model
     def n_head : Int32
-      LibLlama.llama_model_n_head(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_n_head(handle) }
     end
 
     # Returns whether the model contains an encoder
     def has_encoder? : Bool
-      LibLlama.llama_model_has_encoder(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_has_encoder(handle) }
     end
 
     # Returns whether the model contains a decoder
     def has_decoder? : Bool
-      LibLlama.llama_model_has_decoder(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_has_decoder(handle) }
     end
 
     # Returns whether the model is recurrent (like Mamba, RWKV, etc.)
     def recurrent? : Bool
-      LibLlama.llama_model_is_recurrent(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_is_recurrent(handle) }
     end
 
     # Returns whether the model is a hybrid (e.g., Jamba, Granite, etc.)
     def hybrid? : Bool
-      LibLlama.llama_model_is_hybrid(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_is_hybrid(handle) }
     end
 
     # Returns whether the model is diffusion-based (e.g., LLaDA, Dream, etc.)
     def diffusion? : Bool
-      LibLlama.llama_model_is_diffusion(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_is_diffusion(handle) }
     end
 
     # Returns the number of SWA (sliding window attention) layers in the model
     def n_swa : Int32
-      LibLlama.llama_model_n_swa(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_n_swa(handle) }
     end
 
     # Returns the model's RoPE frequency scaling factor
     def rope_freq_scale_train : Float32
-      LibLlama.llama_model_rope_freq_scale_train(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_rope_freq_scale_train(handle) }
     end
 
     # Returns the token that must be provided to the decoder to start generating output
     # For encoder-decoder models, returns the decoder start token
     # For other models, returns -1
     def decoder_start_token : Int32
-      LibLlama.llama_model_decoder_start_token(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_decoder_start_token(handle) }
     end
 
     # Returns the number of classifier outputs (only valid for classifier models)
@@ -266,8 +267,10 @@ module Llama
     # Returns:
     # - The classifier label, or nil if index is out of bounds or no label is provided
     def cls_label(i : UInt32) : String?
-      ptr = LibLlama.llama_model_cls_label(unsafe_handle!, i)
-      ptr.null? ? nil : String.new(ptr)
+      with_native_handle do |handle|
+        ptr = LibLlama.llama_model_cls_label(handle, i)
+        ptr.null? ? nil : String.new(ptr)
+      end
     end
 
     # Returns whether this model is a classifier model
@@ -387,13 +390,25 @@ module Llama
       @handle
     end
 
+    # Keeps the native model alive for the duration of the block.
+    # :nodoc:
+    def with_native_handle(& : LibLlama::LlamaModel* -> T) : T forall T
+      begin_operation!
+      begin
+        yield @handle
+      ensure
+        end_operation!
+      end
+    end
+
     # Reserves permission to use the model pointer while constructing a child.
     # :nodoc:
     def begin_child_creation! : ChildCreationLease
       @children_mutex.synchronize do
         raise ClosedError.new(self.class.to_s) if !@lifecycle_state.open? || @handle.null?
+        lease = ChildCreationLease.new(self, @handle)
         @child_creation_count += 1
-        ChildCreationLease.new(self, @handle)
+        lease
       end
     end
 
@@ -481,6 +496,7 @@ module Llama
     def close : Nil
       contexts = [] of Context
       adapters = [] of AdapterLora
+      closing_started = false
 
       @children_mutex.synchronize do
         return if @lifecycle_state.closed?
@@ -496,6 +512,7 @@ module Llama
         # unregisters itself while holding its operation mutex, so taking the
         # locks in the opposite order here would permit a close/close deadlock.
         @lifecycle_state = LifecycleState::Closing
+        closing_started = true
       end
 
       contexts.each(&.close)
@@ -503,8 +520,10 @@ module Llama
       cleanup
       @children_mutex.synchronize { @lifecycle_state = LifecycleState::Closed }
     rescue ex
-      @children_mutex.synchronize do
-        @lifecycle_state = LifecycleState::Open if !@handle.null?
+      if closing_started
+        @children_mutex.synchronize do
+          @lifecycle_state = @handle.null? ? LifecycleState::Closed : LifecycleState::Open
+        end
       end
       raise ex
     end
@@ -519,7 +538,7 @@ module Llama
 
     private def register_child_locked(child : Context) : Nil
       unless @contexts.any?(&.value.try(&.same?(child)))
-        @contexts << WeakRef.new(child)
+        @contexts << WeakRef(Context).new(child)
       end
     end
 
@@ -531,7 +550,7 @@ module Llama
 
     private def register_child_locked(child : AdapterLora) : Nil
       unless @adapters_lora.any?(&.value.try(&.same?(child)))
-        @adapters_lora << WeakRef.new(child)
+        @adapters_lora << WeakRef(AdapterLora).new(child)
       end
     end
 
@@ -552,8 +571,8 @@ module Llama
     # Returns:
     # - The metadata value as a string, or nil if not found
     def metadata_value(key : String) : String?
-      read_native_string do |buf, buf_size|
-        LibLlama.llama_model_meta_val_str(unsafe_handle!, key, buf, buf_size)
+      read_native_string do |handle, buf, buf_size|
+        LibLlama.llama_model_meta_val_str(handle, key, buf, buf_size)
       end
     end
 
@@ -562,7 +581,7 @@ module Llama
     # Returns:
     # - The number of metadata entries
     def metadata_count : Int32
-      LibLlama.llama_model_meta_count(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_meta_count(handle) }
     end
 
     # Gets a metadata key name by index
@@ -573,8 +592,8 @@ module Llama
     # Returns:
     # - The key name, or nil if the index is out of bounds
     def metadata_key_at(i : Int32) : String?
-      read_native_string do |buf, buf_size|
-        LibLlama.llama_model_meta_key_by_index(unsafe_handle!, i, buf, buf_size)
+      read_native_string do |handle, buf, buf_size|
+        LibLlama.llama_model_meta_key_by_index(handle, i, buf, buf_size)
       end
     end
 
@@ -586,8 +605,8 @@ module Llama
     # Returns:
     # - The value as a string, or nil if the index is out of bounds
     def metadata_value_at(i : Int32) : String?
-      read_native_string do |buf, buf_size|
-        LibLlama.llama_model_meta_val_str_by_index(unsafe_handle!, i, buf, buf_size)
+      read_native_string do |handle, buf, buf_size|
+        LibLlama.llama_model_meta_val_str_by_index(handle, i, buf, buf_size)
       end
     end
 
@@ -596,26 +615,28 @@ module Llama
     # Returns:
     # - A description of the model
     def description : String
-      read_native_string { |buf, buf_size| LibLlama.llama_model_desc(unsafe_handle!, buf, buf_size) } || "Unknown model"
+      read_native_string { |handle, buf, buf_size| LibLlama.llama_model_desc(handle, buf, buf_size) } || "Unknown model"
     end
 
     # Native metadata functions report the required byte length even when the
     # supplied buffer is too small. Always reserve one additional byte for the
     # terminating NUL mandated by llama.h and retry with the reported size.
-    private def read_native_string(initial_capacity : Int32 = 256, & : Pointer(LibC::Char), LibC::SizeT -> Int32) : String?
+    private def read_native_string(initial_capacity : Int32 = 256, & : LibLlama::LlamaModel*, LibC::Char*, LibC::SizeT -> Int32) : String?
       capacity = initial_capacity
 
-      loop do
-        buf = Pointer(LibC::Char).malloc(capacity)
-        length = yield buf, capacity.to_u64
-        return if length < 0
-        return String.new(buf, length) if length < capacity
+      with_native_handle do |handle|
+        loop do
+          buf = Pointer(LibC::Char).malloc(capacity)
+          length = yield handle, buf, LibC::SizeT.new(capacity)
+          return if length < 0
+          return String.new(buf, length) if length < capacity
 
-        if length >= MAX_NATIVE_STRING_BYTES
-          raise Model::Error.new("Native model string exceeds the safety limit")
+          if length >= MAX_NATIVE_STRING_BYTES
+            raise Model::Error.new("Native model string exceeds the safety limit")
+          end
+
+          capacity = length + 1
         end
-
-        capacity = length + 1
       end
     end
 
@@ -624,7 +645,7 @@ module Llama
     # Returns:
     # - The total size of all tensors in the model (in bytes)
     def model_size : UInt64
-      LibLlama.llama_model_size(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_size(handle) }
     end
 
     # Gets all metadata as a hash

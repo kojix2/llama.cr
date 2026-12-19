@@ -27,6 +27,27 @@ describe "Llama with model" do
     expect_raises(Llama::ClosedError, "Llama::Context is closed") { context.n_ctx }
   end
 
+  it "maintains the closing state when another close is rejected" do
+    model = Llama::Model.new(MODEL_PATH)
+    context = model.context
+    observed = false
+    Llama.log_set do |_level, message|
+      next if observed || !message.starts_with?("~llama_context:")
+      observed = true
+      expect_raises(Llama::BusyError) { model.close }
+      expect_raises(Llama::ClosedError) { model.begin_operation! }
+    end
+
+    model.close
+    observed.should be_true
+    Llama.take_log_callback_error.should be_nil
+    context.closed?.should be_true
+    model.closed?.should be_true
+  ensure
+    Llama.log_level = Llama::LOG_LEVEL_ERROR
+    model.try(&.close)
+  end
+
   it "loads the model" do
     model = Llama::Model.new(MODEL_PATH)
     model.should_not be_nil

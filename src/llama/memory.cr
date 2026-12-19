@@ -20,7 +20,7 @@ module Llama
     # Raises:
     # - Memory::Error if memory handle cannot be obtained
     def initialize(@ctx : Context)
-      @handle = LibLlama.llama_get_memory(@ctx.unsafe_handle!)
+      @handle = @ctx.with_native_handle { |ctx| LibLlama.llama_get_memory(ctx) }
       if @handle.null?
         error_msg = Llama.format_error(
           "Failed to get memory handle",
@@ -39,7 +39,7 @@ module Llama
     # Returns:
     # - self for method chaining
     def clear(data : Bool = false) : self
-      LibLlama.llama_memory_clear(handle!, data)
+      with_native_handle { |handle| LibLlama.llama_memory_clear(handle, data) }
       self
     rescue ex : ClosedError
       raise ex
@@ -64,7 +64,7 @@ module Llama
     #
     # Note: Removing a whole sequence never fails
     def seq_rm(seq_id : Int32, p0 : Int32, p1 : Int32) : Bool
-      LibLlama.llama_memory_seq_rm(handle!, seq_id, p0, p1)
+      with_native_handle { |handle| LibLlama.llama_memory_seq_rm(handle, seq_id, p0, p1) }
     rescue ex : ClosedError
       raise ex
     rescue ex
@@ -87,7 +87,7 @@ module Llama
     # Returns:
     # - self for method chaining
     def seq_cp(seq_id_src : Int32, seq_id_dst : Int32, p0 : Int32, p1 : Int32) : self
-      LibLlama.llama_memory_seq_cp(handle!, seq_id_src, seq_id_dst, p0, p1)
+      with_native_handle { |handle| LibLlama.llama_memory_seq_cp(handle, seq_id_src, seq_id_dst, p0, p1) }
       self
     rescue ex : ClosedError
       raise ex
@@ -108,7 +108,7 @@ module Llama
     # Returns:
     # - self for method chaining
     def seq_keep(seq_id : Int32) : self
-      LibLlama.llama_memory_seq_keep(handle!, seq_id)
+      with_native_handle { |handle| LibLlama.llama_memory_seq_keep(handle, seq_id) }
       self
     rescue ex : ClosedError
       raise ex
@@ -132,7 +132,7 @@ module Llama
     # Returns:
     # - self for method chaining
     def seq_add(seq_id : Int32, p0 : Int32, p1 : Int32, delta : Int32) : self
-      LibLlama.llama_memory_seq_add(handle!, seq_id, p0, p1, delta)
+      with_native_handle { |handle| LibLlama.llama_memory_seq_add(handle, seq_id, p0, p1, delta) }
       self
     rescue ex : ClosedError
       raise ex
@@ -164,7 +164,7 @@ module Llama
       end
 
       begin
-        LibLlama.llama_memory_seq_div(handle!, seq_id, p0, p1, d)
+        with_native_handle { |handle| LibLlama.llama_memory_seq_div(handle, seq_id, p0, p1, d) }
         self
       rescue ex : ClosedError
         raise ex
@@ -189,7 +189,7 @@ module Llama
     # Returns:
     # - Minimum position, or -1 if sequence is empty
     def seq_pos_min(seq_id : Int32) : Int32
-      LibLlama.llama_memory_seq_pos_min(handle!, seq_id)
+      with_native_handle { |handle| LibLlama.llama_memory_seq_pos_min(handle, seq_id) }
     rescue ex : ClosedError
       raise ex
     rescue ex
@@ -211,7 +211,7 @@ module Llama
     # Returns:
     # - Maximum position, or -1 if sequence is empty
     def seq_pos_max(seq_id : Int32) : Int32
-      LibLlama.llama_memory_seq_pos_max(handle!, seq_id)
+      with_native_handle { |handle| LibLlama.llama_memory_seq_pos_max(handle, seq_id) }
     rescue ex : ClosedError
       raise ex
     rescue ex
@@ -228,7 +228,7 @@ module Llama
     # Returns:
     # - true if shifting is supported, false otherwise
     def can_shift? : Bool
-      LibLlama.llama_memory_can_shift(handle!)
+      with_native_handle { |handle| LibLlama.llama_memory_can_shift(handle) }
     rescue ex : ClosedError
       raise ex
     rescue ex
@@ -255,8 +255,8 @@ module Llama
       @handle
     end
 
-    private def handle! : LibLlama::LlamaMemoryT
-      unsafe_handle!
+    private def with_native_handle(& : LibLlama::LlamaMemoryT -> T) : T forall T
+      @ctx.with_native_handle { yield @handle }
     end
 
     @handle : LibLlama::LlamaMemoryT

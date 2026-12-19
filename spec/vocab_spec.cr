@@ -1,6 +1,14 @@
 require "./spec_helper"
 
 describe Llama::Vocab do
+  it "rejects token IDs outside its vocabulary before calling the native renderer" do
+    Llama::Model.open(MODEL_PATH) do |model|
+      vocab = model.vocab
+      expect_raises(ArgumentError, "Token ID is outside the vocabulary") { vocab.token_text(-1) }
+      expect_raises(ArgumentError, "Token ID is outside the vocabulary") { vocab.detokenize([vocab.n_tokens]) }
+    end
+  end
+
   it "rejects use after its model closes" do
     model = Llama::Model.new(MODEL_PATH)
     vocab = model.vocab

@@ -40,6 +40,7 @@ module Llama
       @attachments_mutex = Mutex.new
       @attachments = [] of WeakRef(Context)
       @pending_attachments = 0
+      @closing = false
       @handle = Pointer(LibLlama::LlamaAdapterLora).null
       child_lease = @model.begin_child_creation!
 
@@ -53,10 +54,13 @@ module Llama
 
         @model.commit_child_creation!(child_lease, self)
       rescue ex
-        @model.cancel_child_creation!(child_lease)
-        unless @handle.null?
-          LibLlama.llama_adapter_lora_free(@handle)
-          @handle = Pointer(LibLlama::LlamaAdapterLora).null
+        begin
+          unless @handle.null?
+            LibLlama.llama_adapter_lora_free(@handle)
+            @handle = Pointer(LibLlama::LlamaAdapterLora).null
+          end
+        ensure
+          @model.cancel_child_creation!(child_lease)
         end
         raise ex
       end
@@ -75,17 +79,22 @@ module Llama
     # Releases the adapter unless it is still attached to a context.
     def close : Nil
       @attachments_mutex.synchronize do
-        return if closed?
-        if @pending_attachments > 0 || @attachments.any?(&.value)
+        return if @handle.null?
+        if @closing || @pending_attachments > 0 || @attachments.any?(&.value)
           raise BusyError.new(self.class.to_s)
         end
+        @closing = true
+      end
+      begin
         cleanup
+      ensure
+        @attachments_mutex.synchronize { @closing = false }
       end
     end
 
     # Returns whether the native adapter has been released.
     def closed? : Bool
-      @handle.null?
+      @closing || @handle.null?
     end
 
     # Returns a checked native handle for internal wrapper use.
@@ -110,8 +119,9 @@ module Llama
     def begin_attachment! : AttachmentLease
       @attachments_mutex.synchronize do
         ensure_open!
+        lease = AttachmentLease.new(self, @handle)
         @pending_attachments += 1
-        AttachmentLease.new(self, @handle)
+        lease
       end
     end
 

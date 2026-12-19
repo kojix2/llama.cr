@@ -5,6 +5,23 @@ require "./spec_helper"
 # Or set the MODEL_PATH environment variable
 
 describe Llama::Context do
+  it "keeps the context and model open during a native call" do
+    Llama::Model.open(MODEL_PATH) do |model|
+      model.context do |context|
+        expect_raises(Exception, "caller failed") do
+          context.with_native_handle do |_handle|
+            expect_raises(Llama::BusyError) { context.close }
+            expect_raises(Llama::BusyError) { context.n_ctx }
+            expect_raises(Llama::BusyError) { model.close }
+            raise "caller failed"
+          end
+        end
+        context.close
+        context.closed?.should be_true
+      end
+    end
+  end
+
   it "forwards disabled MoE cache policy through typed context options" do
     Llama::Model.open(MODEL_PATH) do |model|
       options = Llama::ContextOptions.new(moe_cache_size: 0_u64)
