@@ -32,23 +32,13 @@ Install `llama.cpp` first, then add this shard.
 
 ### 1. Install llama.cpp
 
-macOS (Homebrew)
+Download and extract the [b13368 release archive](https://github.com/ggml-org/llama.cpp/releases/tag/b13368)
+for your platform. On macOS, you can also use [Homebrew](https://formulae.brew.sh/formula/llama.cpp)
+when it provides v1.2.0.
 
 ```sh
 brew install llama.cpp
-export LLAMA_LIB_DIR="$(brew --prefix llama.cpp)/lib"
-```
-
-Linux (prebuilt release matching this shard version)
-
-```sh
-VERSION="$(shards version)"
-BUILD="$(echo "$VERSION" | sed -E 's/^0\.([0-9]+)\.[0-9]+$/\1/')"
-LLAMA_BUILD="b${BUILD}"
-curl -L "https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_BUILD}/llama-${LLAMA_BUILD}-bin-ubuntu-x64.tar.gz" -o llama.tar.gz
-tar -xzf llama.tar.gz
-sudo cp llama-${LLAMA_BUILD}/*.so* /usr/local/lib/
-sudo ldconfig
+export LLAMA_LIB_DIR="$(brew --prefix)/lib"
 ```
 
 ### 2. Add to your project
@@ -57,41 +47,31 @@ sudo ldconfig
 dependencies:
   llama:
     github: kojix2/llama.cr
-    version: 0.<build>.<patch>
+    branch: main
 ```
 
-Then run:
+Then run `shards install`. For reproducible builds, pin a shard tag or commit
+that matches your llama.cpp build.
+
+### 3. Build and run from the llama.cr checkout
 
 ```sh
-shards install
-```
-
-Pin an exact version because llama.cpp updates can include breaking changes between build numbers.
-
-### 3. Build and run
-
-Linux:
-
-```sh
-export LLAMA_LIB_DIR=/path/to/llama.cpp/lib
+# For release archives, use the extracted directory containing the libraries.
+LLAMA_LIB_DIR=${LLAMA_LIB_DIR:-/path/to/llama-b13368}
 LIBRARY_PATH="$LLAMA_LIB_DIR" crystal build examples/simple.cr \
   --link-flags "-L$LLAMA_LIB_DIR -Wl,-rpath,$LLAMA_LIB_DIR -lllama -lggml"
-LD_LIBRARY_PATH="$LLAMA_LIB_DIR" ./simple --model models/tiny_model.gguf
+
+# Linux
+LD_LIBRARY_PATH="$LLAMA_LIB_DIR" ./simple --model /path/to/model.gguf
+# macOS
+DYLD_LIBRARY_PATH="$LLAMA_LIB_DIR" ./simple --model /path/to/model.gguf
 ```
 
-macOS:
+If backend auto-detection fails, set `GGML_BACKEND_PATH` to a backend library
+file for your platform.
 
 ```sh
-export LLAMA_LIB_DIR=/path/to/llama.cpp/lib
-LIBRARY_PATH="$LLAMA_LIB_DIR" crystal build examples/simple.cr \
-  --link-flags "-L$LLAMA_LIB_DIR -Wl,-rpath,$LLAMA_LIB_DIR -lllama -lggml"
-DYLD_LIBRARY_PATH="$LLAMA_LIB_DIR" ./simple --model models/tiny_model.gguf
-```
-
-If backend auto-detection fails in newer llama.cpp builds, set `GGML_BACKEND_PATH` to a backend shared library file (not a directory), for example:
-
-```sh
-export GGML_BACKEND_PATH="$LLAMA_LIB_DIR/libggml-cpu-haswell.so"
+export GGML_BACKEND_PATH="$LLAMA_LIB_DIR/libggml-cpu-x64.so" # Linux x64 archive
 ```
 
 <details>
@@ -100,15 +80,12 @@ export GGML_BACKEND_PATH="$LLAMA_LIB_DIR/libggml-cpu-haswell.so"
 Build from source:
 
 ```sh
-git clone https://github.com/ggml-org/llama.cpp.git
+git clone --branch b13368 --depth 1 https://github.com/ggml-org/llama.cpp.git
 cd llama.cpp
-VERSION="$(shards version ..)"
-BUILD="$(echo "$VERSION" | sed -E 's/^0\.([0-9]+)\.[0-9]+$/\1/')"
-LLAMA_BUILD="b${BUILD}"
-git checkout "${LLAMA_BUILD}"
-mkdir build && cd build
-cmake .. && cmake --build . --config Release
-sudo cmake --install . && sudo ldconfig
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+sudo cmake --install build
+sudo ldconfig # Linux
 ```
 
 Example for local development/tests:
@@ -117,7 +94,7 @@ Example for local development/tests:
 MODEL_PATH=/path/to/model.gguf \
 LIBRARY_PATH="$LLAMA_LIB_DIR" \
 LD_LIBRARY_PATH="$LLAMA_LIB_DIR" \
-GGML_BACKEND_PATH="$LLAMA_LIB_DIR/libggml-cpu-haswell.so" \
+GGML_BACKEND_PATH="$LLAMA_LIB_DIR/libggml-cpu-x64.so" \
 crystal spec
 ```
 
@@ -198,13 +175,10 @@ Llama::Model.open("/path/to/model.gguf") do |model|
 end
 ```
 
-`Session` keeps a canonical transcript between calls. Call `reset` to start a
-new sequence. `snapshot`, `restore`, `save`, and `load` validate the model and
-native version before changing that transcript. Snapshots store canonical text,
-not native KV-cache bytes. `transcript_token_count` counts logical transcript
-tokens; the compatibility method `used_tokens` is also a tokenizer result and
-does not report native KV occupancy. Only one generation may use a session at a
-time.
+`Session` keeps a transcript between calls. Call `reset` to start a new sequence.
+`snapshot` and `save` capture the transcript. `restore` and `load` validate the
+snapshot before replacing it. `transcript_token_count` and `used_tokens` report
+tokenizer counts. A session runs one generation at a time.
 
 A streamed `GenerationChunk` is a text-delivery unit. UTF-8 buffering and stop
 prefix detection mean it need not correspond one-to-one with a sampled token.
@@ -306,42 +280,34 @@ compatibility entry points.
 
 ### Resource Lifetime
 
-Native-backed objects provide an idempotent `free` method. Prefer the block APIs
-shown above for deterministic cleanup. For longer-lived resources, call `free`
-in an `ensure` block and release dependencies before their owners:
+Prefer the block APIs for deterministic cleanup. For longer-lived resources, call
+`close` in an `ensure` block.
 
 ```crystal
 model = Llama::Model.new("/path/to/model.gguf")
-context = model.context
-
 begin
+  context = model.context
   puts context.generate("Once upon a time")
 ensure
-  context.free
-  model.free
+  model.close
 end
 ```
 
-Release samplers and adapters before contexts, and contexts before models.
-Samplers added to a `SamplerChain` are released with the chain.
+Closing a model closes its contexts before its LoRA adapters. Detach an adapter
+or close its contexts before closing the adapter. A `SamplerChain` releases the
+samplers added to it.
 
 ### Backend Lifetime
 
-`Llama.init` is called automatically when a model or context is created, so most
-applications do not need to call it manually.
-
-`Llama.uninit` is optional and usually not needed. It is intended only for
-controlled teardown after all `Llama::Model` and `Llama::Context` instances have
-been finalized. Calling it while models or contexts are still alive raises an
-error, because their finalizers may still need the llama.cpp backend.
+Loading a model initializes the backend automatically. `Llama.uninit` is
+optional and raises while models or contexts remain open.
 
 ### Saved State Compatibility
 
 llama.cpp v1.2.0 (b13368) uses session format 11 and sequence-state format 4.
 Recreate native state files from v0.4.0 (b10809), which used formats 10 and 3.
-`Session` snapshots require a matching snapshot format, model fingerprint,
-and native version string. Recreate snapshots made with an earlier version
-of llama.cpp.
+`Session` snapshots save the transcript and require a matching snapshot format,
+model fingerprint, and native version string.
 
 See [the upstream API changes](assets/UPSTREAM_CHANGES.md) for the migration details.
 
@@ -425,15 +391,15 @@ end
 
 ## Examples
 
-The `examples` directory contains sample code demonstrating various features:
+See [the examples guide](examples/README.md) for build and run commands.
 
 - `simple.cr` - Basic text generation
 - `minimal.cr` - Minimal use of the high-level generation API
 - `chat.cr` - Chat conversations with models
 - `streaming.cr` - UTF-8-safe streamed generation with a session
-- `embedding.cr` - Single-batch normalized sentence embeddings
+- `embedding.cr` - Batched normalized sentence embeddings
 - `tokenize.cr` - Tokenization and vocabulary features
-- `server.cr` - HTTP streaming server (uses `examples/shard.yml`)
+- `server.cr` - Browser chat server with client-side response animation
 
 ## API Documentation
 

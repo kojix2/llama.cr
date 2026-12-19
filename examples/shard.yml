@@ -12,6 +12,10 @@ targets:
     main: simple.cr
   chat:
     main: chat.cr
+  streaming:
+    main: streaming.cr
+  embedding:
+    main: embedding.cr
   server:
     main: server.cr
   tokenize:

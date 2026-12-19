@@ -70,7 +70,7 @@ Llama::Model.open(model_path, n_gpu_layers: ngl) do |model|
 
       puts
 
-      STDERR.puts "Decoded #{n_predict} tokens in #{elapsed.total_seconds.round(2)} s, speed: #{(n_predict / elapsed.total_seconds).round(2)} t/s"
+      STDERR.puts "Generation took #{elapsed.total_seconds.round(2)} s (token limit: #{n_predict})"
 
       STDERR.puts
       sampler.print_perf

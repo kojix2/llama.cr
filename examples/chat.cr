@@ -2,17 +2,13 @@ require "../src/llama"
 require "option_parser"
 require "colorize"
 
-CHATML_TEMPLATE = <<-'TEMPLATE'
-  {% for message in messages %}{{'<|im_start|>' + message['role'] + '\n' + message['content'] + '<|im_end|>' + '\n'}}{% endfor %}{% if add_generation_prompt %}{{ '<|im_start|>assistant\n' }}{% endif %}
-  TEMPLATE
-
 # Parse command line arguments
 model_path = ""
 n_ctx = 2048
 ngl = -1
 
 OptionParser.parse do |parser|
-  parser.banner = "Usage: #{PROGRAM_NAME} -m MODEL [-c context_size] [-ngl n_gpu_layers]"
+  parser.banner = "Usage: #{PROGRAM_NAME} -m MODEL [-c context_size] [-g n_gpu_layers]"
 
   parser.on("-m", "--model MODEL", "Path to the model file (required)") do |path|
     model_path = path
@@ -55,7 +51,7 @@ begin
     generation_options = Llama::GenerationOptions.new(sampling: sampling)
 
     # The native chat API accepts predefined template shapes.
-    template = model.chat_template || CHATML_TEMPLATE
+    template = model.chat_template || "chatml"
     model.chat(template: template, context_options: context_options) do |chat|
       loop do
         print "> ".colorize(:green)

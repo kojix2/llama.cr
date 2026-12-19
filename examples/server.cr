@@ -10,7 +10,7 @@ ngl = -1
 port = 3000
 
 OptionParser.parse do |parser|
-  parser.banner = "Usage: #{PROGRAM_NAME} -m MODEL [-c context_size] [-ngl n_gpu_layers] [-p port]"
+  parser.banner = "Usage: #{PROGRAM_NAME} -m MODEL [-c context_size] [-g n_gpu_layers] [-p port]"
 
   parser.on("-m", "--model MODEL", "Path to the model file (required)") { |path| model_path = path }
   parser.on("-c", "--context N", "Context size (default: 2048)") { |context_size| n_ctx = context_size.to_i }
@@ -42,8 +42,8 @@ context_options = Llama::ContextOptions.new(
 
 tmpl = model.chat_template
 if tmpl.nil?
-  STDERR.puts "Warning: Model does not provide a chat template, using default"
-  tmpl = ""
+  STDERR.puts "Warning: Model does not provide a chat template, using ChatML"
+  tmpl = "chatml"
 end
 
 # Generate valid UTF-8 through the checked high-level path, then split the

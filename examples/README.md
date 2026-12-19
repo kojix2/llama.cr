@@ -1,174 +1,70 @@
 # llama.cr Examples
 
-This directory contains example programs demonstrating how to use the llama.cr library.
+Install [Crystal](https://crystal-lang.org/install/) and
+[llama.cpp b13368 (v1.2.0)](../README.md#installation). Run the commands below
+from `examples/`. To download a small chat model, run `bash download_tinyllama.sh`
+and use `models/tinyllama.gguf` as the model path.
 
-## Prerequisites
+## Build and Run
 
-- Install [Crystal](https://crystal-lang.org/install/)
-- Build [llama.cpp](https://github.com/ggml-org/llama.cpp) from source
-- Download a GGUF model file
+Set the compiler and runtime library paths. Use the directory containing the
+llama.cpp libraries, such as the extracted `llama-b13368` release directory.
 
-## Building llama.cpp
-
-```bash
-git clone https://github.com/ggml-org/llama.cpp.git
-cd llama.cpp
-mkdir build && cd build
-cmake ..
-cmake --build . --config Release
-sudo cmake --install .
-sudo ldconfig
+```sh
+export LIBRARY_PATH=/path/to/llama-b13368
+export LD_LIBRARY_PATH="$LIBRARY_PATH"   # Linux
+export DYLD_LIBRARY_PATH="$LIBRARY_PATH" # macOS
 ```
 
-## Downloading a Model
+### Text Generation and Chat
 
-For testing, we recommend using a small model like TinyLlama:
+```sh
+crystal build minimal.cr
+./minimal --model /path/to/model.gguf --prompt "Once upon a time"
 
-```bash
-curl -L \
-	https://huggingface.co/TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF/resolve/main/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf \
-	-o tiny_model.gguf
+crystal build simple.cr
+./simple --model /path/to/model.gguf "Once upon a time"
+
+crystal build chat.cr
+./chat --model /path/to/model.gguf
+
+crystal build streaming.cr
+./streaming --model /path/to/model.gguf --prompt "Once upon a time"
 ```
 
-For more models, visit [TheBloke's Hugging Face page](https://huggingface.co/TheBloke).
+`minimal.cr` uses `Llama.generate`, `simple.cr` shows manual sampler selection,
+and `streaming.cr` emits UTF-8 chunks from a `Session`.
 
-## Running the Examples
+### Embeddings and Tokenization
 
-### Quick Start
+```sh
+crystal build embedding.cr
+./embedding --model /path/to/embedding-model.gguf "one" "two"
 
-Build once:
-
-```bash
-LIBRARY_PATH=/path/to/llama/libs crystal build simple.cr \
-	--link-flags="-L/path/to/llama/libs -Wl,-rpath,/path/to/llama/libs -lllama -lggml"
-```
-
-Run:
-
-```bash
-# Linux
-LD_LIBRARY_PATH=/path/to/llama/libs \
-	./simple --model /path/to/model.gguf "Once upon a time"
-
-# macOS
-DYLD_LIBRARY_PATH=/path/to/llama/libs \
-	./simple --model /path/to/model.gguf "Once upon a time"
-```
-
-### Simple Text Generation
-
-This example demonstrates how to generate text from a prompt.
-
-```bash
-LIBRARY_PATH=/path/to/llama/libs crystal build simple.cr \
-	--link-flags="-L/path/to/llama/libs -Wl,-rpath,/path/to/llama/libs -lllama -lggml"
-
-# Linux
-LD_LIBRARY_PATH=/path/to/llama/libs \
-	./simple --model /path/to/model.gguf "Once upon a time"
-
-# macOS
-DYLD_LIBRARY_PATH=/path/to/llama/libs \
-	./simple --model /path/to/model.gguf "Once upon a time"
-```
-
-### Chat Example
-
-This example demonstrates how to use the chat functionality with chat templates.
-
-```bash
-LIBRARY_PATH=/path/to/llama/libs crystal build chat.cr \
-	--link-flags="-L/path/to/llama/libs -Wl,-rpath,/path/to/llama/libs -lllama -lggml"
-
-# Linux
-LD_LIBRARY_PATH=/path/to/llama/libs \
-	./chat --model /path/to/model.gguf
-
-# macOS
-DYLD_LIBRARY_PATH=/path/to/llama/libs \
-	./chat --model /path/to/model.gguf
-```
-
-### Tokenization Example
-
-This example demonstrates how to tokenize text and work with the model's vocabulary.
-
-```bash
-LIBRARY_PATH=/path/to/llama/libs crystal build tokenize.cr \
-	--link-flags="-L/path/to/llama/libs -Wl,-rpath,/path/to/llama/libs -lllama -lggml"
-
-# Linux
-LD_LIBRARY_PATH=/path/to/llama/libs \
-	./tokenize --model /path/to/model.gguf --prompt "Hello, world!"
-
-# macOS
-DYLD_LIBRARY_PATH=/path/to/llama/libs \
-	./tokenize --model /path/to/model.gguf --prompt "Hello, world!"
+crystal build tokenize.cr
+./tokenize --model /path/to/model.gguf --prompt "Hello, world!"
 ```
 
 ### Web Chat Server
 
-This example starts a browser-based chat UI.
+Install the dependencies from `examples/shard.yml` and start the server.
 
-```bash
-cd examples
+```sh
 shards install
-LIBRARY_PATH=/path/to/llama/libs crystal build server.cr \
-	--link-flags="-L/path/to/llama/libs -Wl,-rpath,/path/to/llama/libs -lllama -lggml" \
-	-o server
-
-# Linux
-LD_LIBRARY_PATH=/path/to/llama/libs \
-	./server --model /path/to/model.gguf --port 3000
-
-# macOS
-DYLD_LIBRARY_PATH=/path/to/llama/libs \
-	./server --model /path/to/model.gguf --port 3000
+crystal build server.cr
+./server --model /path/to/model.gguf --port 3000
 ```
 
-Then open <http://localhost:3000> in your browser.
-
-## Example List
-
-- `minimal.cr` - Minimal use of the high-level generation API
-- `simple.cr` - Basic text generation
-- `chat.cr` - Chat conversations with models
-- `tokenize.cr` - Tokenization and vocabulary features
-- `server.cr` - Browser-based streaming chat server
+Open <http://localhost:3000>. The browser animates each response after the server
+returns it. After `shards install`, `shards build` builds all seven examples into
+`bin/`.
 
 ## Troubleshooting
 
-### Library Not Found
+For linker or loader errors, check that the library directory contains both
+llama.cpp and ggml and that the paths above point to it. If backend auto-detection
+fails, set `GGML_BACKEND_PATH` to the backend library file for your platform.
 
-If you get an error like `error while loading shared libraries: libllama.so: cannot open shared object file: No such file or directory`, make sure:
-
-- The library was built correctly in llama.cpp
-- You're using the correct path in the `LD_LIBRARY_PATH` environment variable
-- The library file exists in the specified directory
-
-### Compilation Errors
-
-If you encounter compilation errors:
-
-- Make sure you have the latest version of Crystal installed
-- Ensure llama.cpp was built successfully
-- Check that you're using the correct path with `--link-flags`
-
-### Model Loading Errors
-
-If the model fails to load:
-
-- Verify the model file exists and is not corrupted
-- Ensure you have enough RAM to load the model
-- Try a smaller model if you're having memory issues
-- If backend auto-detection fails, set `GGML_BACKEND_PATH` to a backend library file (for example `libggml-cpu-x64.so`) as a fallback
-- `GGML_BACKEND_PATH` must point to a file, not a directory
-
-Example:
-
-```bash
-LIBRARY_PATH=/path/to/llama/libs \
-LD_LIBRARY_PATH=/path/to/llama/libs \
-GGML_BACKEND_PATH=/path/to/llama/libs/libggml-cpu-x64.so \
-./simple --model /path/to/model.gguf "Once upon a time"
+```sh
+export GGML_BACKEND_PATH="$LIBRARY_PATH/libggml-cpu-x64.so" # Linux x64 archive
 ```

@@ -31,6 +31,7 @@ OptionParser.parse do |parser|
 
   parser.on("-h", "--help", "Print this help and exit") do
     puts parser
+    exit
   end
 
   parser.on("--ids", "Only print numerical token IDs, not token strings") do
@@ -111,9 +112,7 @@ else
 end
 
 # Start actually doing the tokenizing stuff
-if disable_logging
-  Llama::LibLlama.llama_log_set(nil, nil)
-end
+Llama.log_level = Llama::LOG_LEVEL_NONE if disable_logging
 
 begin
   Llama::Model.open(model_path, vocab_only: true) do |model|
