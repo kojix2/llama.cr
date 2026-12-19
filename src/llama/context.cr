@@ -41,14 +41,9 @@ module Llama
       @adapter_lora_scales = [] of Float32
       @handle = Pointer(LibLlama::LlamaContext).null
       @registered_context = false
-      child_reserved = false
-      child_committed = false
-      child_lease = nil.as(Model::ChildCreationLease?)
+      child_lease = @model.begin_child_creation!
 
       begin
-        child_lease = @model.begin_child_creation!
-        child_reserved = true
-
         params = LibLlama.llama_context_default_params
 
         params.n_ctx = n_ctx
@@ -63,7 +58,7 @@ module Llama
         params.op_offload = op_offload
         params.moe_cache_size = moe_cache_size
         params.swa_full = true
-        @handle = LibLlama.llama_init_from_model(child_lease.not_nil!.handle, params)
+        @handle = LibLlama.llama_init_from_model(child_lease.handle, params)
 
         if @handle.null?
           error_msg = Llama.format_error(
@@ -76,11 +71,9 @@ module Llama
 
         Llama.register_context
         @registered_context = true
-        @model.commit_child_creation!(child_lease.not_nil!, self)
-        child_reserved = false
-        child_committed = true
+        @model.commit_child_creation!(child_lease, self)
       rescue ex
-        @model.cancel_child_creation!(child_lease.not_nil!) if child_reserved
+        @model.cancel_child_creation!(child_lease)
         unless @handle.null?
           LibLlama.llama_free(@handle)
           @handle = Pointer(LibLlama::LlamaContext).null
@@ -89,7 +82,6 @@ module Llama
           Llama.unregister_context
           @registered_context = false
         end
-        @model.unregister_child(self) if child_committed
         raise ex
       end
     end
@@ -250,7 +242,7 @@ module Llama
       if @handle && !@handle.null?
         LibLlama.llama_free(unsafe_handle!)
         @handle = Pointer(LibLlama::LlamaContext).null
-        @adapters_lora.each { |adapter| adapter.unregister_attachment(self) }
+        @adapters_lora.each(&.unregister_attachment(self))
         @adapters_lora.clear
         @adapter_lora_scales.clear
         if @registered_context
@@ -1090,7 +1082,9 @@ module Llama
         result
       rescue ex
         if existing_index
-          @adapter_lora_scales[existing_index] = previous_scale.not_nil! if previous_scale
+          if scale_to_restore = previous_scale
+            @adapter_lora_scales[existing_index] = scale_to_restore
+          end
         elsif @adapters_lora.last? == adapter
           @adapters_lora.pop
           @adapter_lora_scales.pop
@@ -1150,7 +1144,7 @@ module Llama
           raise Context::Error.new(Llama.format_error("Failed to clear LoRA adapters", result, nil))
         end
 
-        old_adapters.each { |adapter| adapter.unregister_attachment(self) }
+        old_adapters.each(&.unregister_attachment(self))
       end
     end
 

@@ -97,7 +97,7 @@ module Llama
         raise StateCompatibilityError.new("session snapshot is too large")
       end
       restore(SessionSnapshot.from_json(File.read(path)))
-    rescue ex : JSON::ParseException
+    rescue JSON::ParseException
       raise StateCompatibilityError.new("invalid session snapshot JSON")
     end
 

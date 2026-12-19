@@ -1,4 +1,4 @@
-require "./unit_helper"
+require "./support/unit_helper"
 
 describe Llama::StreamingDecoder do
   it "buffers split UTF-8 sequences" do

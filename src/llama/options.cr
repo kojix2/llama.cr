@@ -1,3 +1,4 @@
+# The public option getters match their constructor keyword names.
 module Llama
   enum Pooling
     None
@@ -19,11 +20,11 @@ module Llama
 
   class ModelOptions
     getter gpu_layers : Int32
-    getter use_mmap : Bool
-    getter use_mlock : Bool
-    getter vocab_only : Bool
+    getter use_mmap : Bool   # ameba:disable Naming/QueryBoolMethods
+    getter use_mlock : Bool  # ameba:disable Naming/QueryBoolMethods
+    getter vocab_only : Bool # ameba:disable Naming/QueryBoolMethods
     getter lazy_mode : LazyMode
-    getter check_tensors : Bool
+    getter check_tensors : Bool # ameba:disable Naming/QueryBoolMethods
 
     def initialize(
       @gpu_layers : Int32 = 0,
@@ -42,9 +43,9 @@ module Llama
     getter micro_batch_size : UInt32
     getter threads : Int32?
     getter batch_threads : Int32?
-    getter embeddings : Bool
-    getter offload_kqv : Bool
-    getter op_offload : Bool
+    getter embeddings : Bool  # ameba:disable Naming/QueryBoolMethods
+    getter offload_kqv : Bool # ameba:disable Naming/QueryBoolMethods
+    getter op_offload : Bool  # ameba:disable Naming/QueryBoolMethods
     getter moe_cache_size : UInt64
 
     def initialize(
@@ -68,7 +69,7 @@ module Llama
   class GenerationOptions
     getter max_tokens : Int32
     getter sampling : Sampling::Plan
-    getter include_stop : Bool
+    getter include_stop : Bool # ameba:disable Naming/QueryBoolMethods
     getter cancellation : Cancellation?
 
     def initialize(

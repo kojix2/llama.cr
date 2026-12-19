@@ -30,7 +30,8 @@ module Llama
       end
 
       def build(vocab : Vocab) : Sampler::Base
-        Sampler::MinP.new(p, min_keep)
+        # p is the probability getter.
+        Sampler::MinP.new(p, min_keep) # ameba:disable Lint/DebugCalls
       end
     end
 

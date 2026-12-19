@@ -41,30 +41,23 @@ module Llama
       @attachments = [] of WeakRef(Context)
       @pending_attachments = 0
       @handle = Pointer(LibLlama::LlamaAdapterLora).null
-      child_reserved = false
-      child_committed = false
-      child_lease = nil.as(Model::ChildCreationLease?)
+      child_lease = @model.begin_child_creation!
 
       begin
-        child_lease = @model.begin_child_creation!
-        child_reserved = true
-        @handle = LibLlama.llama_adapter_lora_init(child_lease.not_nil!.handle, path)
+        @handle = LibLlama.llama_adapter_lora_init(child_lease.handle, path)
 
         if @handle.null?
           error_msg = "Failed to load LoRA adapter from '#{path}'"
           raise AdapterLora::Error.new(error_msg)
         end
 
-        @model.commit_child_creation!(child_lease.not_nil!, self)
-        child_reserved = false
-        child_committed = true
+        @model.commit_child_creation!(child_lease, self)
       rescue ex
-        @model.cancel_child_creation!(child_lease.not_nil!) if child_reserved
+        @model.cancel_child_creation!(child_lease)
         unless @handle.null?
           LibLlama.llama_adapter_lora_free(@handle)
           @handle = Pointer(LibLlama::LlamaAdapterLora).null
         end
-        @model.unregister_child(self) if child_committed
         raise ex
       end
     end
@@ -106,7 +99,7 @@ module Llama
     def register_attachment(context : Context) : Nil
       @attachments_mutex.synchronize do
         ensure_open!
-        unless @attachments.any? { |ref| ref.value.try(&.same?(context)) }
+        unless @attachments.any?(&.value.try(&.same?(context)))
           @attachments << WeakRef.new(context)
         end
       end
@@ -129,7 +122,7 @@ module Llama
           raise Error.new("invalid adapter attachment lease")
         end
         raise Error.new("no pending LoRA attachment") if @pending_attachments <= 0
-        if commit && !@attachments.any? { |ref| ref.value.try(&.same?(context)) }
+        if commit && !@attachments.any?(&.value.try(&.same?(context)))
           @attachments << WeakRef.new(context)
         end
         lease.consume!

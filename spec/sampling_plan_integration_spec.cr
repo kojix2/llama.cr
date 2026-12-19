@@ -1,4 +1,4 @@
-require "./integration_helper"
+require "./support/integration_helper"
 
 describe Llama::Sampling::Plan do
   it "builds independent native chains" do

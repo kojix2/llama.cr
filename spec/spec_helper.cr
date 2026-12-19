@@ -1,1 +1,1 @@
-require "./integration_helper"
+require "./support/integration_helper"

@@ -1,4 +1,4 @@
-require "./unit_helper"
+require "./support/unit_helper"
 
 describe Llama::Cancellation do
   it "cancels idempotently" do

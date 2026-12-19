@@ -36,13 +36,11 @@ module Llama
       @n_seq_max = n_seq_max
       @embedding_dimension = embd > 0 ? embd : nil
       @handle = LibLlama.llama_batch_init(n_tokens, embd, n_seq_max)
-      # LlamaBatch is a value type; assign the scalar on the stored struct (a
-      # checked accessor would return a copy), while pointer-backed fields may
-      # safely be accessed through unsafe_handle! below.
+      # LlamaBatch is a value type. Assign n_tokens on the stored struct.
       @handle.n_tokens = n_tokens
       @owned = true
 
-      if (embd > 0 && unsafe_handle!.embd.null?) || (embd == 0 && unsafe_handle!.token.null?) || unsafe_handle!.pos.null? || unsafe_handle!.n_seq_id.null? || unsafe_handle!.seq_id.null? || unsafe_handle!.logits.null?
+      unless allocated_buffers?
         cleanup
         error_msg = Llama.format_error(
           "Failed to initialize batch",
@@ -52,8 +50,6 @@ module Llama
         raise Batch::Error.new(error_msg)
       end
     end
-
-    # ameba:enable Metrics/CyclomaticComplexity
 
     # Creates a new Batch instance from a raw llama_batch structure
     #
@@ -157,34 +153,7 @@ module Llama
       # Set the token
       unsafe_handle!.token[i] = token
 
-      # Set the position
-      unsafe_handle!.pos[i] = pos || i
-
-      # Set the sequence IDs
-      if seq_ids.nil? || seq_ids.empty?
-        unsafe_handle!.n_seq_id[i] = 1
-        if unsafe_handle!.seq_id[i].null?
-          raise Batch::Error.new("Sequence ID pointer is null at index #{i}")
-        end
-        unsafe_handle!.seq_id[i][0] = 0
-      else
-        # Limit the number of sequence IDs to n_seq_max
-        num_seq_ids = Math.min(seq_ids.size, @n_seq_max)
-        unsafe_handle!.n_seq_id[i] = num_seq_ids
-
-        if unsafe_handle!.seq_id[i].null?
-          raise Batch::Error.new("Sequence ID pointer is null at index #{i}")
-        end
-
-        num_seq_ids.times do |j|
-          unsafe_handle!.seq_id[i][j] = seq_ids[j]
-        end
-      end
-
-      # Set the logits flag if provided
-      unless logits.nil?
-        unsafe_handle!.logits[i] = logits ? 1_i8 : 0_i8
-      end
+      set_row_metadata(i, pos, seq_ids, logits)
     end
 
     # Sets an embedding at the specified index
@@ -227,34 +196,7 @@ module Llama
         unsafe_handle!.embd[offset + j] = embedding[j]
       end
 
-      # Set the position
-      unsafe_handle!.pos[i] = pos || i
-
-      # Set the sequence IDs
-      if seq_ids.nil? || seq_ids.empty?
-        unsafe_handle!.n_seq_id[i] = 1
-        if unsafe_handle!.seq_id[i].null?
-          raise Batch::Error.new("Sequence ID pointer is null at index #{i}")
-        end
-        unsafe_handle!.seq_id[i][0] = 0
-      else
-        # Limit the number of sequence IDs to n_seq_max
-        num_seq_ids = Math.min(seq_ids.size, @n_seq_max)
-        unsafe_handle!.n_seq_id[i] = num_seq_ids
-
-        if unsafe_handle!.seq_id[i].null?
-          raise Batch::Error.new("Sequence ID pointer is null at index #{i}")
-        end
-
-        num_seq_ids.times do |j|
-          unsafe_handle!.seq_id[i][j] = seq_ids[j]
-        end
-      end
-
-      # Set the logits flag if provided
-      unless logits.nil?
-        unsafe_handle!.logits[i] = logits ? 1_i8 : 0_i8
-      end
+      set_row_metadata(i, pos, seq_ids, logits)
     end
 
     # Factory methods for common batch creation patterns
@@ -314,7 +256,7 @@ module Llama
           batch.to_unsafe.logits[i] = needs_logits ? 1_i8 : 0_i8
         end
 
-        batch.not_nil!
+        batch
       rescue ex : Batch::Error | ArgumentError | IndexError
         batch.try(&.close)
         raise ex
@@ -369,7 +311,7 @@ module Llama
           batch.set_embedding(i, embedding, i, seq_ids)
         end
 
-        batch.not_nil!
+        batch
       rescue ex : Batch::Error | ArgumentError | IndexError
         batch.try(&.close)
         raise ex
@@ -387,6 +329,30 @@ module Llama
     # Returns the raw pointer to the underlying llama_batch structure
     def to_unsafe
       @handle
+    end
+
+    private def allocated_buffers? : Bool
+      data_allocated = @embedding_dimension ? !@handle.embd.null? : !@handle.token.null?
+      data_allocated && !@handle.pos.null? && !@handle.n_seq_id.null? && !@handle.seq_id.null? && !@handle.logits.null?
+    end
+
+    private def set_row_metadata(i : Int32, pos : Int32?, seq_ids : Array(Int32)?, logits : Bool?) : Int8?
+      handle = unsafe_handle!
+      handle.pos[i] = pos || i
+
+      seq_ids = nil if seq_ids.try(&.empty?)
+      count = seq_ids ? Math.min(seq_ids.size, @n_seq_max) : 1
+      handle.n_seq_id[i] = count
+      row = handle.seq_id[i]
+      raise Batch::Error.new("Sequence ID pointer is null at index #{i}") if row.null?
+
+      if seq_ids
+        count.times { |j| row[j] = seq_ids[j] }
+      else
+        row[0] = 0
+      end
+
+      handle.logits[i] = logits ? 1_i8 : 0_i8 unless logits.nil?
     end
 
     # Returns whether this wrapper has been closed.

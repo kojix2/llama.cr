@@ -1,4 +1,4 @@
-require "./unit_helper"
+require "./support/unit_helper"
 
 describe Llama::GenerationOptions do
   it "validates values and defensively copies stop sequences" do

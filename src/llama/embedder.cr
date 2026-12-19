@@ -46,9 +46,7 @@ module Llama
       return [] of Array(Float32) if inputs.empty?
 
       @context.with_operation do
-        operation_started = false
         begin_operation!
-        operation_started = true
         begin
           token_sets = inputs.map { |text| @model.vocab.tokenize(text) }
           token_sets.each_with_index do |tokens, index|
@@ -70,7 +68,7 @@ module Llama
 
           normalize ? vectors.map { |vector| normalize_vector(vector) } : vectors
         ensure
-          end_operation! if operation_started
+          end_operation!
         end
       end
     end
@@ -135,10 +133,10 @@ module Llama
         @context.decode!(batch)
       end
 
-      token_sets.size.times.map do |sequence_id|
+      Array.new(token_sets.size) do |sequence_id|
         @context.get_embeddings_seq(sequence_id) ||
           raise EmbeddingError.new("llama.cpp returned no embedding for sequence #{sequence_id}")
-      end.to_a
+      end
     ensure
       batch.try(&.close)
     end

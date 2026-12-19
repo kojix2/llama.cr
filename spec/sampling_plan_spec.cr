@@ -1,4 +1,4 @@
-require "./unit_helper"
+require "./support/unit_helper"
 
 describe Llama::Sampling::Plan do
   it "validates selector placement" do

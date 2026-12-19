@@ -1,8 +1,8 @@
 require "./spec_helper"
 
 CHAT_TEMPLATE = <<-'TEMPLATE'
-{% for message in messages %}{{'<|im_start|>' + message['role'] + '\n' + message['content'] + '<|im_end|>' + '\n'}}{% endfor %}{% if add_generation_prompt %}{{ '<|im_start|>assistant\n' }}{% endif %}
-TEMPLATE
+  {% for message in messages %}{{'<|im_start|>' + message['role'] + '\n' + message['content'] + '<|im_end|>' + '\n'}}{% endfor %}{% if add_generation_prompt %}{{ '<|im_start|>assistant\n' }}{% endif %}
+  TEMPLATE
 
 describe Llama::Chat do
   it "closes the block factory after a caller exception" do
@@ -14,7 +14,7 @@ describe Llama::Chat do
         raise "boom"
       end
     end
-    captured.not_nil!.closed?.should be_true
+    captured.try(&.closed?).should be_true
     model.close
   end
 

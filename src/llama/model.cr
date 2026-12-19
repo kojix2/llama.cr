@@ -391,7 +391,7 @@ module Llama
     # :nodoc:
     def begin_child_creation! : ChildCreationLease
       @children_mutex.synchronize do
-        raise ClosedError.new(self.class.to_s) unless @lifecycle_state.open? && !@handle.null?
+        raise ClosedError.new(self.class.to_s) if !@lifecycle_state.open? || @handle.null?
         @child_creation_count += 1
         ChildCreationLease.new(self, @handle)
       end
@@ -424,7 +424,7 @@ module Llama
     # :nodoc:
     def begin_operation! : Nil
       @children_mutex.synchronize do
-        raise ClosedError.new(self.class.to_s) unless @lifecycle_state.open? && !@handle.null?
+        raise ClosedError.new(self.class.to_s) if !@lifecycle_state.open? || @handle.null?
         @active_operation_count += 1
       end
     end
@@ -518,7 +518,7 @@ module Llama
     end
 
     private def register_child_locked(child : Context) : Nil
-      unless @contexts.any? { |ref| ref.value.try(&.same?(child)) }
+      unless @contexts.any?(&.value.try(&.same?(child)))
         @contexts << WeakRef.new(child)
       end
     end
@@ -530,7 +530,7 @@ module Llama
     end
 
     private def register_child_locked(child : AdapterLora) : Nil
-      unless @adapters_lora.any? { |ref| ref.value.try(&.same?(child)) }
+      unless @adapters_lora.any?(&.value.try(&.same?(child)))
         @adapters_lora << WeakRef.new(child)
       end
     end
@@ -608,7 +608,7 @@ module Llama
       loop do
         buf = Pointer(LibC::Char).malloc(capacity)
         length = yield buf, capacity.to_u64
-        return nil if length < 0
+        return if length < 0
         return String.new(buf, length) if length < capacity
 
         if length >= MAX_NATIVE_STRING_BYTES

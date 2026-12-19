@@ -1,4 +1,4 @@
-require "./integration_helper"
+require "./support/integration_helper"
 
 describe Llama::Batch do
   it "supports close and rejects use after close" do

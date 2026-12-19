@@ -7,15 +7,7 @@ module Llama
     end
 
     def generate(prompt : String, &block : GenerationChunk ->) : Generation
-      if @model.has_encoder?
-        raise UnsupportedOperationError.new("encoder-decoder generation is not supported yet")
-      end
-
-      prompt_tokens = @vocab.tokenize(prompt)
-      raise TokenizationError.new("Tokenization resulted in empty token array") if prompt_tokens.empty?
-      if prompt_tokens.size > @context.n_ctx_seq
-        raise ContextFullError.new("Prompt exceeds context size [tokens: #{prompt_tokens.size}, n_ctx_seq: #{@context.n_ctx_seq}]")
-      end
+      prompt_tokens = tokenize_prompt(prompt)
 
       prompt_started = Time.instant
       if cancelled?
@@ -80,7 +72,20 @@ module Llama
       chain.try(&.close)
     end
 
-    private def emit(text : String, token : Token, index : Int32, output : IO::Memory, &block : GenerationChunk ->) : Int32
+    private def tokenize_prompt(prompt : String) : Array(Token)
+      if @model.has_encoder?
+        raise UnsupportedOperationError.new("encoder-decoder generation is not supported yet")
+      end
+
+      tokens = @vocab.tokenize(prompt)
+      raise TokenizationError.new("Tokenization resulted in empty token array") if tokens.empty?
+      if tokens.size > @context.n_ctx_seq
+        raise ContextFullError.new("Prompt exceeds context size [tokens: #{tokens.size}, n_ctx_seq: #{@context.n_ctx_seq}]")
+      end
+      tokens
+    end
+
+    private def emit(text : String, token : Token, index : Int32, output : IO::Memory, & : GenerationChunk ->) : Int32
       return index if text.empty?
       output << text
       yield GenerationChunk.new(text, token, index)

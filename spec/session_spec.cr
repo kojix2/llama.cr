@@ -11,7 +11,7 @@ describe Llama::Session do
         raise "boom"
       end
     end
-    captured.not_nil!.closed?.should be_true
+    captured.try(&.closed?).should be_true
     model.close
   end
 

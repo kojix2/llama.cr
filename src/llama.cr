@@ -176,9 +176,7 @@ module Llama
     @@log_set_mutex.synchronize do
       callback = block
       boxed = Box.box(callback)
-      previous_box = @@log_box
       @@log_callback = callback
-      @@log_box = boxed
       @@log_error_mutex.synchronize { @@log_callback_error = nil }
 
       LibLlama.llama_log_set(
@@ -196,9 +194,8 @@ module Llama
         boxed
       )
 
-      # Keep the previous userdata rooted until llama.cpp has installed the new
-      # callback and returned from the setter.
-      previous_box
+      # Keep the previous userdata rooted until native callback registration returns.
+      @@log_box = boxed
       nil
     end
   end
