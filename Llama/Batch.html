@@ -579,14 +579,14 @@ Provides methods for managing batches of tokens for efficient processing</p>
   </h2>
   
     
-      <a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/batch.cr#L6" target="_blank">
+      <a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L10" target="_blank">
         llama/batch.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/batch/error.cr#L4" target="_blank">
+      <a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch/error.cr#L4" target="_blank">
         llama/batch/error.cr
       </a>
     
@@ -638,7 +638,7 @@ Provides methods for managing batches of tokens for efficient processing</p>
       </li>
     
       <li class="entry-summary">
-        <a href="#new%28handle%3ALibLlama%3A%3ALlamaBatch%2Cowned%3ABool%3Dfalse%2Cn_seq_max%3AInt32%3D8%2Cembedding_dimension%3AInt32%7CNil%3Dnil%29-class-method" class="signature"><strong>.new</strong>(handle : LibLlama::LlamaBatch, owned : Bool = <span class="n">false</span>, n_seq_max : Int32 = <span class="n">8</span>, embedding_dimension : Int32 | Nil = <span class="n">nil</span>)</a>
+        <a href="#new%28handle%3ALibLlama%3A%3ALlamaBatch%2Cowned%3ABool%3Dfalse%2Cn_seq_max%3AInt32%7CNil%3Dnil%2Cembedding_dimension%3AInt32%7CNil%3Dnil%29-class-method" class="signature"><strong>.new</strong>(handle : LibLlama::LlamaBatch, owned : Bool = <span class="n">false</span>, n_seq_max : Int32 | Nil = <span class="n">nil</span>, embedding_dimension : Int32 | Nil = <span class="n">nil</span>)</a>
         
           <div class="summary"><p>Creates a new Batch instance from a raw llama_batch structure</p></div>
         
@@ -648,6 +648,25 @@ Provides methods for managing batches of tokens for efficient processing</p>
 
 
   
+  <h2>
+    <a id="class-method-summary" class="anchor" href="#class-method-summary">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>
+    Class Method Summary
+  </h2>
+  <ul class="list-summary">
+    
+      <li class="entry-summary">
+        <a href="#open%28n_tokens%3AInt32%2Cembd%3AInt32%3D0%2Cn_seq_max%3AInt32%3D8%2C%26%3ABatch-%3ET%29%3ATforallT-class-method" class="signature"><strong>.open</strong>(n_tokens : Int32, embd : Int32 = <span class="n">0</span>, n_seq_max : Int32 = <span class="n">8</span>, & : Batch -> T) : T forall T</a>
+        
+          <div class="summary"><p>Creates a batch and closes it when the block exits.</p></div>
+        
+      </li>
+    
+  </ul>
+
 
   
 
@@ -666,6 +685,13 @@ Provides methods for managing batches of tokens for efficient processing</p>
         <a href="#add_tokens%28tokens%3AArray%28Int32%29%2Cpos_offset%3AInt32%3D0%2Cseq_ids%3AArray%28Int32%29%7CNil%3Dnil%2Ccompute_logits%3ABool%3Dtrue%29-instance-method" class="signature"><strong>#add_tokens</strong>(tokens : Array(Int32), pos_offset : Int32 = <span class="n">0</span>, seq_ids : Array(Int32) | Nil = <span class="n">nil</span>, compute_logits : Bool = <span class="n">true</span>)</a>
         
           <div class="summary"><p>Adds multiple tokens to the batch</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#borrow%3ABatch-instance-method" class="signature"><strong>#borrow</strong> : Batch</a>
+        
+          <div class="summary"><p>Creates a non-owning view that shares this batch's lifetime and capacities.</p></div>
         
       </li>
     
@@ -721,14 +747,21 @@ Provides methods for managing batches of tokens for efficient processing</p>
       <li class="entry-summary">
         <a href="#to_unsafe%3ALlama%3A%3ALibLlama%3A%3ALlamaBatch-instance-method" class="signature"><strong>#to_unsafe</strong> : Llama::LibLlama::LlamaBatch</a>
         
-          <div class="summary"><p>Returns the raw pointer to the underlying llama_batch structure</p></div>
+          <div class="summary"><p>Returns the native batch value and its borrowed pointers.</p></div>
         
       </li>
     
       <li class="entry-summary">
         <a href="#unsafe_handle%21%3ALibLlama%3A%3ALlamaBatch-instance-method" class="signature"><strong>#unsafe_handle!</strong> : LibLlama::LlamaBatch</a>
         
-          <div class="summary"><p>Returns a checked batch value for internal wrapper use.</p></div>
+          <div class="summary"><p>Returns a checked batch value.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#with_native_handle%28%26%3ALibLlama%3A%3ALlamaBatch-%3ET%29%3ATforallT-instance-method" class="signature"><strong>#with_native_handle</strong>(& : LibLlama::LlamaBatch -> T) : T forall T</a>
+        
+          <div class="summary"><p>Holds the batch and any owner open while using the batch value.</p></div>
         
       </li>
     
@@ -820,7 +853,7 @@ Provides methods for managing batches of tokens for efficient processing</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/batch.cr#L287" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L269" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -857,7 +890,7 @@ Provides methods for managing batches of tokens for efficient processing</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/batch.cr#L218" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L226" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -892,7 +925,7 @@ Prefer <code><a href="../Llama/Batch.html#from_tokens%28tokens%3AArray%28Int32%2
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/batch.cr#L93" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L120" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -922,30 +955,31 @@ Raises:</li>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/batch.cr#L18" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L27" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="new(handle:LibLlama::LlamaBatch,owned:Bool=false,n_seq_max:Int32=8,embedding_dimension:Int32|Nil=nil)-class-method">
+    <div class="entry-detail" id="new(handle:LibLlama::LlamaBatch,owned:Bool=false,n_seq_max:Int32|Nil=nil,embedding_dimension:Int32|Nil=nil)-class-method">
       <div class="signature">
         
-        def self.<strong>new</strong>(handle : LibLlama::LlamaBatch, owned : Bool = <span class="n">false</span>, n_seq_max : Int32 = <span class="n">8</span>, embedding_dimension : Int32 | Nil = <span class="n">nil</span>)
+        def self.<strong>new</strong>(handle : LibLlama::LlamaBatch, owned : Bool = <span class="n">false</span>, n_seq_max : Int32 | Nil = <span class="n">nil</span>, embedding_dimension : Int32 | Nil = <span class="n">nil</span>)
 
-        <a class="method-permalink" href="#new%28handle%3ALibLlama%3A%3ALlamaBatch%2Cowned%3ABool%3Dfalse%2Cn_seq_max%3AInt32%3D8%2Cembedding_dimension%3AInt32%7CNil%3Dnil%29-class-method">#</a>
+        <a class="method-permalink" href="#new%28handle%3ALibLlama%3A%3ALlamaBatch%2Cowned%3ABool%3Dfalse%2Cn_seq_max%3AInt32%7CNil%3Dnil%2Cembedding_dimension%3AInt32%7CNil%3Dnil%29-class-method">#</a>
       </div>
       
         <div class="doc">
           
           <p>Creates a new Batch instance from a raw llama_batch structure</p>
-<p>Note: This constructor is intended for internal use.
-The batch created this way is not owned by this wrapper and will not be freed.</p>
+<p>The caller guarantees the lifetime and capacities of the native buffers.
+Supply n_seq_max to enable mutation. Use Batch#borrow for Crystal-owned
+buffers. Set owned only to transfer exclusive llama_batch_free ownership.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/batch.cr#L58" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L56" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -953,6 +987,37 @@ The batch created this way is not owned by this wrapper and will not be freed.</
 
 
   
+  <h2>
+    <a id="class-method-detail" class="anchor" href="#class-method-detail">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>
+    Class Method Detail
+  </h2>
+  
+    <div class="entry-detail" id="open(n_tokens:Int32,embd:Int32=0,n_seq_max:Int32=8,&amp;:Batch-&gt;T):TforallT-class-method">
+      <div class="signature">
+        
+        def self.<strong>open</strong>(n_tokens : Int32, embd : Int32 = <span class="n">0</span>, n_seq_max : Int32 = <span class="n">8</span>, & : <a href="../Llama/Batch.html">Batch</a> -> T) : T forall T
+
+        <a class="method-permalink" href="#open%28n_tokens%3AInt32%2Cembd%3AInt32%3D0%2Cn_seq_max%3AInt32%3D8%2C%26%3ABatch-%3ET%29%3ATforallT-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Creates a batch and closes it when the block exits.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L90" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+
 
   
 
@@ -995,7 +1060,28 @@ The batch created this way is not owned by this wrapper and will not be freed.</
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/batch.cr#L118" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L145" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="borrow:Batch-instance-method">
+      <div class="signature">
+        
+        def <strong>borrow</strong> : <a href="../Llama/Batch.html">Batch</a>
+
+        <a class="method-permalink" href="#borrow%3ABatch-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Creates a non-owning view that shares this batch's lifetime and capacities.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L85" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1016,7 +1102,7 @@ The batch created this way is not owned by this wrapper and will not be freed.</
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/batch.cr#L379" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L414" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1037,7 +1123,7 @@ The batch created this way is not owned by this wrapper and will not be freed.</
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/batch.cr#L359" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L378" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1058,7 +1144,7 @@ The batch created this way is not owned by this wrapper and will not be freed.</
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/batch.cr#L392" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L429" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1081,7 +1167,7 @@ untouched.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/batch.cr#L374" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L409" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1102,7 +1188,7 @@ untouched.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/batch.cr#L102" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L129" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1137,7 +1223,7 @@ untouched.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/batch.cr#L172" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L194" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1171,7 +1257,7 @@ untouched.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/batch.cr#L144" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L171" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1186,13 +1272,14 @@ untouched.</p>
       
         <div class="doc">
           
-          <p>Returns the raw pointer to the underlying llama_batch structure</p>
+          <p>Returns the native batch value and its borrowed pointers.
+The caller must synchronize their use with close.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/batch.cr#L330" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L313" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1207,14 +1294,36 @@ untouched.</p>
       
         <div class="doc">
           
-          <p>Returns a checked batch value for internal wrapper use.
+          <p>Returns a checked batch value. The pointers borrow the batch's lifetime.
 :nodoc:</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/batch.cr#L365" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L384" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="with_native_handle(&amp;:LibLlama::LlamaBatch-&gt;T):TforallT-instance-method">
+      <div class="signature">
+        
+        def <strong>with_native_handle</strong>(& : LibLlama::LlamaBatch -> T) : T forall T
+
+        <a class="method-permalink" href="#with_native_handle%28%26%3ALibLlama%3A%3ALlamaBatch-%3ET%29%3ATforallT-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Holds the batch and any owner open while using the batch value.
+:nodoc:</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/batch.cr#L391" target="_blank">View source</a>]
         
       </div>
     </div>

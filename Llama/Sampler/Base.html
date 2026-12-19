@@ -626,7 +626,7 @@ This is an abstract class.</p>
   </h2>
   
     
-      <a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/sampler/base.cr#L6" target="_blank">
+      <a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/sampler/base.cr#L6" target="_blank">
         llama/sampler/base.cr
       </a>
     
@@ -649,7 +649,7 @@ This is an abstract class.</p>
   <ul class="list-summary">
     
       <li class="entry-summary">
-        <a href="#new%28handle%3APointer%28LibLlama%3A%3ALlamaSampler%29%29-class-method" class="signature"><strong>.new</strong>(handle : Pointer(LibLlama::LlamaSampler))</a>
+        <a href="#new%28handle%3APointer%28LibLlama%3A%3ALlamaSampler%29%2Cvocab%3AVocab%7CNil%3Dnil%29-class-method" class="signature"><strong>.new</strong>(handle : Pointer(LibLlama::LlamaSampler), vocab : Vocab | Nil = <span class="n">nil</span>)</a>
         
           <div class="summary"><p>Creates a new Sampler instance from a raw pointer.</p></div>
         
@@ -765,12 +765,12 @@ This is an abstract class.</p>
     Constructor Detail
   </h2>
   
-    <div class="entry-detail" id="new(handle:Pointer(LibLlama::LlamaSampler))-class-method">
+    <div class="entry-detail" id="new(handle:Pointer(LibLlama::LlamaSampler),vocab:Vocab|Nil=nil)-class-method">
       <div class="signature">
         
-        def self.<strong>new</strong>(handle : Pointer(LibLlama::LlamaSampler))
+        def self.<strong>new</strong>(handle : Pointer(LibLlama::LlamaSampler), vocab : <a href="../../Llama/Vocab.html">Vocab</a> | Nil = <span class="n">nil</span>)
 
-        <a class="method-permalink" href="#new%28handle%3APointer%28LibLlama%3A%3ALlamaSampler%29%29-class-method">#</a>
+        <a class="method-permalink" href="#new%28handle%3APointer%28LibLlama%3A%3ALlamaSampler%29%2Cvocab%3AVocab%7CNil%3Dnil%29-class-method">#</a>
       </div>
       
         <div class="doc">
@@ -782,7 +782,7 @@ This is an abstract class.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/sampler/base.cr#L12" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/sampler/base.cr#L12" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -819,7 +819,7 @@ This is an abstract class.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/sampler/base.cr#L60" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/sampler/base.cr#L67" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -840,7 +840,7 @@ This is an abstract class.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/sampler/base.cr#L22" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/sampler/base.cr#L22" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -863,7 +863,7 @@ SamplerChain is released with the chain instead.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/sampler/base.cr#L55" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/sampler/base.cr#L62" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -884,7 +884,7 @@ SamplerChain is released with the chain instead.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/sampler/base.cr#L17" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/sampler/base.cr#L17" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -906,7 +906,7 @@ SamplerChain is released with the chain instead.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/sampler/base.cr#L28" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/sampler/base.cr#L28" target="_blank">View source</a>]
         
       </div>
     </div>

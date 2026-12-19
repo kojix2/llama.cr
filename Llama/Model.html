@@ -578,14 +578,14 @@
   </h2>
   
     
-      <a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L9" target="_blank">
+      <a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L9" target="_blank">
         llama/model.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model/error.cr#L4" target="_blank">
+      <a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model/error.cr#L4" target="_blank">
         llama/model/error.cr
       </a>
     
@@ -868,7 +868,7 @@
       <li class="entry-summary">
         <a href="#n_cls_out%3AUInt32-instance-method" class="signature"><strong>#n_cls_out</strong> : UInt32</a>
         
-          <div class="summary"><p>Returns the number of classifier outputs (only valid for classifier models) Returns 0 for non-classifier models</p></div>
+          <div class="summary"><p>Returns the number of scores in a rank-pooled output.</p></div>
         
       </li>
     
@@ -957,6 +957,13 @@
       </li>
     
       <li class="entry-summary">
+        <a href="#sequence_embedding_dimension%28pooling%3ALibLlama%3A%3ALlamaPoolingType%29%3AInt32-instance-method" class="signature"><strong>#sequence_embedding_dimension</strong>(pooling : LibLlama::LlamaPoolingType) : Int32</a>
+        
+          <div class="summary"><p>The native RANK pooling buffer contains classifier scores per sequence.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#session%28options%3AContextOptions%3DContextOptions.new%29%3ASession-instance-method" class="signature"><strong>#session</strong>(options : ContextOptions = <span class="t">ContextOptions</span>.new) : Session</a>
         
           <div class="summary"><p>Creates a reusable high-level generation session.</p></div>
@@ -993,6 +1000,13 @@
         <a href="#vocab%3AVocab-instance-method" class="signature"><strong>#vocab</strong> : Vocab</a>
         
           <div class="summary"><p>Returns the vocabulary associated with this model</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#with_native_handle%28%26%3APointer%28LibLlama%3A%3ALlamaModel%29-%3ET%29%3ATforallT-instance-method" class="signature"><strong>#with_native_handle</strong>(& : Pointer(LibLlama::LlamaModel) -> T) : T forall T</a>
+        
+          <div class="summary"><p>Keeps the native model alive for the duration of the block.</p></div>
         
       </li>
     
@@ -1082,7 +1096,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L49" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L49" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1098,7 +1112,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L97" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L97" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1146,7 +1160,7 @@ released deterministically without calling <code><a href="../Llama/Model.html#fr
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L123" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L123" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1162,7 +1176,7 @@ released deterministically without calling <code><a href="../Llama/Model.html#fr
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L139" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L139" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1198,7 +1212,7 @@ released deterministically without calling <code><a href="../Llama/Model.html#fr
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L392" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L411" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1220,7 +1234,7 @@ released deterministically without calling <code><a href="../Llama/Model.html#fr
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L425" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L445" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1236,7 +1250,7 @@ released deterministically without calling <code><a href="../Llama/Model.html#fr
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L331" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L339" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1252,7 +1266,7 @@ released deterministically without calling <code><a href="../Llama/Model.html#fr
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L340" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L348" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1281,7 +1295,7 @@ released deterministically without calling <code><a href="../Llama/Model.html#fr
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L153" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L153" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1306,7 +1320,7 @@ released deterministically without calling <code><a href="../Llama/Model.html#fr
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L277" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L285" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1327,7 +1341,7 @@ released deterministically without calling <code><a href="../Llama/Model.html#fr
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L481" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L501" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1348,7 +1362,7 @@ released deterministically without calling <code><a href="../Llama/Model.html#fr
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L379" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L387" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1377,7 +1391,7 @@ released deterministically without calling <code><a href="../Llama/Model.html#fr
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L268" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L274" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1399,7 +1413,7 @@ released deterministically without calling <code><a href="../Llama/Model.html#fr
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L402" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L422" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1430,7 +1444,7 @@ and forwarding all other arguments.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L291" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L299" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1461,7 +1475,7 @@ released deterministically without calling <code><a href="../Llama/Context.html#
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L306" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L314" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1484,7 +1498,7 @@ For other models, returns -1</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L251" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L252" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1509,7 +1523,7 @@ For other models, returns -1</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L598" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L622" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1530,7 +1544,7 @@ For other models, returns -1</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L234" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L235" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1551,7 +1565,7 @@ For other models, returns -1</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L348" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L356" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1567,7 +1581,7 @@ For other models, returns -1</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L361" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1588,7 +1602,7 @@ For other models, returns -1</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L539" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L563" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1610,7 +1624,7 @@ It validates wrapper snapshots; it is not intended as a file checksum.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L652" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L678" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1635,7 +1649,7 @@ for example before process exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L476" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L496" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1656,7 +1670,7 @@ for example before process exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L204" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L205" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1677,7 +1691,7 @@ for example before process exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L219" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L220" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1698,7 +1712,7 @@ for example before process exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L214" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L215" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1719,7 +1733,7 @@ for example before process exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L229" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L230" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1744,7 +1758,7 @@ for example before process exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L634" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L660" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1769,7 +1783,7 @@ for example before process exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L564" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L588" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1798,7 +1812,7 @@ for example before process exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L575" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L599" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1827,7 +1841,7 @@ for example before process exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L554" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L578" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1856,7 +1870,7 @@ for example before process exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L588" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L612" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1881,7 +1895,7 @@ for example before process exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L626" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L652" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1896,14 +1910,13 @@ for example before process exit.</p>
       
         <div class="doc">
           
-          <p>Returns the number of classifier outputs (only valid for classifier models)
-Returns 0 for non-classifier models</p>
+          <p>Returns the number of scores in a rank-pooled output.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L257" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L257" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1924,7 +1937,7 @@ Returns 0 for non-classifier models</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L179" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L180" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1945,7 +1958,7 @@ Returns 0 for non-classifier models</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L184" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L185" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1966,7 +1979,7 @@ Returns 0 for non-classifier models</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L189" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L190" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1987,7 +2000,7 @@ Returns 0 for non-classifier models</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L209" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L210" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2008,7 +2021,7 @@ Returns 0 for non-classifier models</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L194" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L195" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2029,7 +2042,7 @@ Returns 0 for non-classifier models</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L199" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L200" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2050,7 +2063,7 @@ Returns 0 for non-classifier models</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L174" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L175" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2071,7 +2084,7 @@ Returns 0 for non-classifier models</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L239" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L240" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2092,7 +2105,7 @@ Returns 0 for non-classifier models</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L224" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L225" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2114,7 +2127,7 @@ Returns 0 for non-classifier models</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L441" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L461" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2136,7 +2149,7 @@ Returns 0 for non-classifier models</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L450" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L470" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2157,7 +2170,29 @@ Returns 0 for non-classifier models</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L244" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L245" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="sequence_embedding_dimension(pooling:LibLlama::LlamaPoolingType):Int32-instance-method">
+      <div class="signature">
+        
+        def <strong>sequence_embedding_dimension</strong>(pooling : LibLlama::LlamaPoolingType) : Int32
+
+        <a class="method-permalink" href="#sequence_embedding_dimension%28pooling%3ALibLlama%3A%3ALlamaPoolingType%29%3AInt32-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>The native RANK pooling buffer contains classifier scores per sequence.
+:nodoc:</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L263" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2178,7 +2213,7 @@ Returns 0 for non-classifier models</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L315" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L323" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2194,7 +2229,7 @@ Returns 0 for non-classifier models</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L324" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L332" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2215,7 +2250,7 @@ Returns 0 for non-classifier models</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L374" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L382" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2237,7 +2272,7 @@ Returns 0 for non-classifier models</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L459" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L479" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2259,7 +2294,7 @@ Returns 0 for non-classifier models</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L385" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L393" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2280,7 +2315,29 @@ Returns 0 for non-classifier models</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/kojix2/llama.cr/blob/c0e9f11aeeff6d9e40be950adb4b9c45f69cc6f1/src/llama/model.cr#L160" target="_blank">View source</a>]
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L161" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="with_native_handle(&amp;:Pointer(LibLlama::LlamaModel)-&gt;T):TforallT-instance-method">
+      <div class="signature">
+        
+        def <strong>with_native_handle</strong>(& : Pointer(LibLlama::LlamaModel) -> T) : T forall T
+
+        <a class="method-permalink" href="#with_native_handle%28%26%3APointer%28LibLlama%3A%3ALlamaModel%29-%3ET%29%3ATforallT-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Keeps the native model alive for the duration of the block.
+:nodoc:</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/kojix2/llama.cr/blob/836727f9929cb2e9e3e6a5339e6d7c277e7b9f25/src/llama/model.cr#L400" target="_blank">View source</a>]
         
       </div>
     </div>

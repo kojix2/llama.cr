@@ -932,6 +932,14 @@ its owning context or model is closed.</li>
 and pointer lifetimes track the pinned upstream build and may change between
 shard releases.</li>
 </ul>
+<p><code>Batch.open</code> releases an owned batch at block exit, including when the block
+raises. Use <code>batch.borrow</code> when you need a non-owning view of a Crystal-managed
+batch. The view shares the owner's lifetime and buffer capacities. When
+wrapping an external <code>LibLlama::LlamaBatch</code>, supply its actual <code>n_seq_max</code> for
+mutation and keep the native buffers alive for the whole operation.</p>
+<p>Use <code>Context#logits_copy</code> when the result needs to outlive the next native call.
+<code>Context#logits</code>, <code>Context#logits_ith</code>, and <code>to_unsafe</code> expose borrowed pointers
+whose lifetime and synchronization are the caller's responsibility.</p>
 <p><code>Llama.check_compatibility!</code> is an opt-in check of the version reported by the
 library. Stable packages report <code>1.2.0</code>. The official <code>b13368</code> release archives
 report <code>1.2.0-dev</code>. Use the package pin and ABI checks when you need to verify
