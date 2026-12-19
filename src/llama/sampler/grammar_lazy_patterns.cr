@@ -44,55 +44,24 @@ module Llama
         trigger_patterns : Array(String) = [] of String,
         trigger_tokens : Array(Int32) = [] of Int32,
       )
-        # Store references before passing pointers to the C initializer.
-        owned_trigger_patterns = trigger_patterns.dup
-        owned_trigger_tokens = trigger_tokens.dup
-        trigger_pattern_ptrs = owned_trigger_patterns.map(&.to_unsafe)
-
-        @vocab = vocab
-        @grammar_str = grammar_str
-        @grammar_root = grammar_root
-        @trigger_patterns = owned_trigger_patterns
-        @trigger_tokens = owned_trigger_tokens
-        @trigger_pattern_ptrs = trigger_pattern_ptrs
-
-        patterns_ptr = trigger_pattern_ptrs.empty? ? Pointer(LibC::Char*).null : trigger_pattern_ptrs.to_unsafe
-        tokens_ptr = owned_trigger_tokens.empty? ? Pointer(LibLlama::LlamaToken).null : owned_trigger_tokens.to_unsafe
-
-        handle = LibLlama.llama_sampler_init_grammar_lazy_patterns(
-          vocab.to_unsafe,
-          grammar_str,
-          grammar_root,
-          patterns_ptr,
-          trigger_patterns.size,
-          tokens_ptr,
-          trigger_tokens.size
-        )
+        # Keep the arrays available until the native initializer has copied them.
+        patterns = trigger_patterns.dup
+        tokens = trigger_tokens.dup
+        pattern_ptrs = patterns.map(&.to_unsafe)
+        handle = vocab.with_native_handle do |native_vocab|
+          LibLlama.llama_sampler_init_grammar_lazy_patterns(
+            native_vocab,
+            grammar_str,
+            grammar_root,
+            pattern_ptrs.to_unsafe,
+            pattern_ptrs.size,
+            tokens.to_unsafe,
+            tokens.size
+          )
+        end
         raise Error.new("Failed to create Grammar Lazy Patterns sampler") if handle.null?
-        super(handle)
+        super(handle, vocab)
       end
-
-      # Overrides the parent class's finalize method to ensure proper cleanup
-      def finalize
-        # First nullify our references to prevent circular references
-        @vocab = nil
-        @grammar_str = nil
-        @grammar_root = nil
-        @trigger_patterns = nil
-        @trigger_tokens = nil
-        @trigger_pattern_ptrs = nil
-
-        # Then call the parent's finalize method
-        super
-      end
-
-      # Instance variables to keep references to prevent GC
-      @vocab : Vocab?
-      @grammar_str : String?
-      @grammar_root : String?
-      @trigger_patterns : Array(String)?
-      @trigger_tokens : Array(Int32)?
-      @trigger_pattern_ptrs : Array(LibC::Char*)?
     end
   end
 end

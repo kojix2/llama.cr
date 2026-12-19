@@ -72,6 +72,23 @@ describe Llama::Sampler::Base do
 end
 
 describe Llama::SamplerChain do
+  it "checks the model lifetime before using a vocabulary-dependent sampler" do
+    model = Llama::Model.new(MODEL_PATH)
+    vocab = model.vocab
+    chain = Llama::SamplerChain.new
+    chain.add(Llama::Sampler::Grammar.new(vocab, %(root ::= "ok"), "root"))
+    chain.add(Llama::Sampler::GrammarLazyPatterns.new(vocab, %(root ::= "ok"), "root"))
+    chain.add(Llama::Sampler::Infill.new(vocab))
+
+    model.close
+    expect_raises(Llama::ClosedError) { chain.reset }
+    expect_raises(Llama::ClosedError) { chain.accept(0) }
+    expect_raises(Llama::ClosedError) { Llama::Sampler::Infill.new(vocab) }
+  ensure
+    chain.try(&.close)
+    model.try(&.close)
+  end
+
   it "supports close and rejects later operations" do
     chain = Llama::SamplerChain.new
     chain.close

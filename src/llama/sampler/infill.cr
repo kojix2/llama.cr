@@ -18,24 +18,10 @@ module Llama
       # Raises:
       # - Llama::Error if the sampler cannot be created
       def initialize(vocab : Vocab)
-        handle = LibLlama.llama_sampler_init_infill(vocab.to_unsafe)
+        handle = vocab.with_native_handle { |native_vocab| LibLlama.llama_sampler_init_infill(native_vocab) }
         raise Error.new("Failed to create Infill sampler") if handle.null?
-        super(handle)
-        # Store reference to prevent GC
-        @vocab = vocab
+        super(handle, vocab)
       end
-
-      # Overrides the parent class's finalize method to ensure proper cleanup
-      def finalize
-        # First nullify our reference to prevent circular references
-        @vocab = nil
-
-        # Then call the parent's finalize method
-        super
-      end
-
-      # Instance variable to keep reference to prevent GC
-      @vocab : Vocab?
     end
   end
 end

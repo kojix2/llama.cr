@@ -9,7 +9,7 @@ module Llama
       # Creates a new Sampler instance from a raw pointer.
       #
       # Note: This constructor is intended for internal use.
-      def initialize(@handle : LibLlama::LlamaSampler*)
+      def initialize(@handle : LibLlama::LlamaSampler*, @vocab : Vocab? = nil)
         @owned_by_chain = false
       end
 
@@ -27,25 +27,32 @@ module Llama
       # :nodoc:
       def unsafe_handle! : LibLlama::LlamaSampler*
         ensure_open!
+        @vocab.try(&.unsafe_handle!)
         @handle
       end
 
       # :nodoc:
-      # Mark this sampler as owned by a SamplerChain (prevents double free)
-      # Do not call this method directly.
-      protected def set_owned_by_chain(v : Bool = true)
-        @owned_by_chain = v
-      end
-
-      protected def owned_by_chain? : Bool
-        @owned_by_chain
+      protected def acquire_for_chain! : LibLlama::LlamaSampler*
+        @ownership_mutex.synchronize do
+          handle = unsafe_handle!
+          raise Error.new("Sampler is already owned by a sampler chain") if @owned_by_chain
+          @owned_by_chain = true
+          handle
+        end
       end
 
       # :nodoc:
-      # Sets the handle to a new pointer.
-      # This is used when a sampler is removed from a chain and needs to be
-      protected def set_handle(ptr : LibLlama::LlamaSampler*)
-        @handle = ptr
+      protected def release_from_chain(handle : LibLlama::LlamaSampler*) : Nil
+        @ownership_mutex.synchronize do
+          @handle = handle
+          @owned_by_chain = false
+          @vocab = nil if handle.null?
+        end
+      end
+
+      # :nodoc:
+      protected def vocabulary_model : Model?
+        @vocab.try(&.model)
       end
 
       # Releases the underlying C resources.
@@ -58,10 +65,14 @@ module Llama
 
       # Releases this sampler when it is not owned by a chain.
       def close : Nil
-        if !@owned_by_chain && @handle && !@handle.null?
-          LibLlama.llama_sampler_free(@handle)
+        handle = @ownership_mutex.synchronize do
+          return if @owned_by_chain || @handle.null?
+          released = @handle
           @handle = Pointer(LibLlama::LlamaSampler).null
+          released
         end
+        LibLlama.llama_sampler_free(handle)
+        @vocab = nil
       end
 
       # :nodoc:
@@ -73,6 +84,7 @@ module Llama
 
       @handle : LibLlama::LlamaSampler*
       @owned_by_chain : Bool
+      @ownership_mutex = Mutex.new
 
       # :nodoc:
       def clone

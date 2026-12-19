@@ -30,34 +30,12 @@ module Llama
       # Raises:
       # - Llama::Error if the sampler cannot be created
       def initialize(vocab : Vocab, grammar_str : String, grammar_root : String)
-        handle = LibLlama.llama_sampler_init_grammar(
-          vocab.to_unsafe,
-          grammar_str,
-          grammar_root
-        )
+        handle = vocab.with_native_handle do |native_vocab|
+          LibLlama.llama_sampler_init_grammar(native_vocab, grammar_str, grammar_root)
+        end
         raise Error.new("Failed to create Grammar sampler") if handle.null?
-        super(handle)
-        # Store references to prevent GC
-        @vocab = vocab
-        @grammar_str = grammar_str
-        @grammar_root = grammar_root
+        super(handle, vocab)
       end
-
-      # Overrides the parent class's finalize method to ensure proper cleanup
-      def finalize
-        # First nullify our references to prevent circular references
-        @vocab = nil
-        @grammar_str = nil
-        @grammar_root = nil
-
-        # Then call the parent's finalize method
-        super
-      end
-
-      # Instance variables to keep references to prevent GC
-      @vocab : Vocab?
-      @grammar_str : String?
-      @grammar_root : String?
     end
   end
 end

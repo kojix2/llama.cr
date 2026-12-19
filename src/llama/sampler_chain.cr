@@ -16,7 +16,6 @@ module Llama
       params.no_perf = no_perf
       @handle = LibLlama.llama_sampler_chain_init(params)
       raise Error.new("Failed to create sampler chain") if @handle.null?
-      @samplers = [] of Sampler::Base
     end
 
     # Creates a new SamplerChain, yields it to the block, and frees it
@@ -45,32 +44,33 @@ module Llama
     # Parameters:
     # - sampler: The sampler to add to the chain
     def add(sampler : Sampler::Base)
-      ensure_open!
-      sampler.unsafe_handle!
-      if sampler.owned_by_chain?
-        raise Error.new("Sampler is already owned by a sampler chain")
+      with_chain do |chain|
+        handle = sampler.acquire_for_chain!
+        begin
+          @samplers << sampler
+        rescue ex
+          sampler.release_from_chain(handle)
+          raise ex
+        end
+        LibLlama.llama_sampler_chain_add(chain, handle)
+        @samplers.dup
       end
-
-      LibLlama.llama_sampler_chain_add(unsafe_handle!, sampler.unsafe_handle!)
-      sampler.set_owned_by_chain(true)
-      # Ownership is transferred to the C side; do not free sampler separately.
-      @samplers << sampler # Keep reference to prevent GC
     end
 
     # Removes a sampler from the chain at the given index.
     # Returns the original Sampler::Base instance with ownership restored.
     def remove(index : Int)
-      ensure_open!
-      # Remove from C chain and get the C pointer
-      removed_ptr = LibLlama.llama_sampler_chain_remove(unsafe_handle!, index)
-      raise Error.new("Failed to remove sampler at index #{index}") if removed_ptr.null?
-      # Find the matching Sampler::Base instance in @samplers
-      sampler = @samplers.delete_at(index)
-      # Update the handle in case the C API returned a different pointer
-      sampler.set_handle(removed_ptr)
-      # Restore ownership to the caller
-      sampler.set_owned_by_chain(false)
-      sampler
+      with_chain do |chain|
+        unless 0 <= index < @samplers.size
+          raise Error.new("Failed to remove sampler at index #{index}")
+        end
+
+        removed_ptr = LibLlama.llama_sampler_chain_remove(chain, index)
+        raise Error.new("Failed to remove sampler at index #{index}") if removed_ptr.null?
+        sampler = @samplers.delete_at(index)
+        sampler.release_from_chain(removed_ptr)
+        sampler
+      end
     end
 
     # Samples and accepts a token using the sampler chain
@@ -85,7 +85,22 @@ module Llama
     # llama.cpp's `llama_sampler_sample` applies the chain, selects a token, and
     # accepts it. Do not call `accept` again for the returned token.
     def sample(ctx : Context, idx : Int32 = -1) : Int32
-      LibLlama.llama_sampler_sample(unsafe_handle!, ctx.unsafe_handle!, idx)
+      with_chain do |chain|
+        raise Sampler::Error.new("Cannot sample with an empty sampler chain") if @samplers.empty?
+
+        with_vocabulary_models do |models|
+          if models.any? { |model| !model.same?(ctx.generator_model) }
+            raise Sampler::Error.new("A sampler uses a vocabulary from a different model")
+          end
+
+          ctx.with_native_handle do |handle|
+            unless sample_input?(handle, idx)
+              raise Sampler::Error.new("No logits or sampled token for output index #{idx}")
+            end
+            LibLlama.llama_sampler_sample(chain, handle, idx)
+          end
+        end
+      end
     end
 
     # Accepts a token, updating the internal state of the samplers.
@@ -96,13 +111,20 @@ module Llama
     # Parameters:
     # - token: The token to accept
     def accept(token : Int32)
-      LibLlama.llama_sampler_accept(unsafe_handle!, token)
+      with_chain do |chain|
+        with_vocabulary_models do |models|
+          if models.any? { |model| token < 0 || token >= model.vocab.n_tokens }
+            raise ArgumentError.new("Token ID is outside the sampler vocabulary")
+          end
+          LibLlama.llama_sampler_accept(chain, token)
+        end
+      end
     end
 
     # Resets the internal state of the sampler chain.
     # Useful when reusing the same chain for multiple independent generations.
     def reset
-      LibLlama.llama_sampler_reset(unsafe_handle!)
+      with_chain { |chain| with_vocabulary_models { LibLlama.llama_sampler_reset(chain) } }
     end
 
     # Releases the underlying C resources, including owned samplers
@@ -117,15 +139,19 @@ module Llama
 
     # Releases the chain and every sampler whose ownership it accepted.
     def close : Nil
-      if @handle && !@handle.null?
-        LibLlama.llama_sampler_free(@handle)
+      handle = @mutex.synchronize do
+        return if closed?
+        raise BusyError.new(self.class.to_s) if @running
+        released = @handle
         @handle = Pointer(LibLlama::LlamaSampler).null
+        released
       end
 
-      if @samplers
+      begin
+        LibLlama.llama_sampler_free(handle)
+      ensure
         @samplers.each do |sampler|
-          sampler.set_handle(Pointer(LibLlama::LlamaSampler).null)
-          sampler.set_owned_by_chain(false)
+          sampler.release_from_chain(Pointer(LibLlama::LlamaSampler).null)
         end
         @samplers.clear
       end
@@ -139,12 +165,12 @@ module Llama
 
     # Print performance information for this sampler chain
     def print_perf
-      LibLlama.llama_perf_sampler_print(unsafe_handle!)
+      with_chain { |chain| LibLlama.llama_perf_sampler_print(chain) }
     end
 
     # Reset performance counters for this sampler chain
     def reset_perf
-      LibLlama.llama_perf_sampler_reset(unsafe_handle!)
+      with_chain { |chain| LibLlama.llama_perf_sampler_reset(chain) }
     end
 
     # For C API compatibility
@@ -164,8 +190,44 @@ module Llama
       @handle
     end
 
+    private def with_chain(& : LibLlama::LlamaSampler* -> T) : T forall T
+      handle = @mutex.synchronize do
+        ensure_open!
+        raise BusyError.new(self.class.to_s) if @running
+        @running = true
+        @handle
+      end
+      begin
+        yield handle
+      ensure
+        @mutex.synchronize { @running = false }
+      end
+    end
+
+    private def with_vocabulary_models(& : Array(Model) -> T) : T forall T
+      models = @samplers.compact_map(&.vocabulary_model).uniq!
+      acquired = 0
+      begin
+        models.each do |model|
+          model.begin_operation!
+          acquired += 1
+        end
+        yield models
+      ensure
+        acquired.times { |i| models[i].end_operation! }
+      end
+    end
+
+    private def sample_input?(handle : LibLlama::LlamaContext*, idx : Int32) : Bool
+      LibLlama.llama_get_sampled_token_ith(handle, idx) != TOKEN_NULL ||
+        !LibLlama.llama_get_sampled_logits_ith(handle, idx).null? ||
+        !LibLlama.llama_get_logits_ith(handle, idx).null?
+    end
+
     @handle : LibLlama::LlamaSampler*
-    @samplers : Array(Sampler::Base)
+    @samplers = [] of Sampler::Base
+    @mutex = Mutex.new
+    @running = false
 
     # :nodoc:
     def clone
