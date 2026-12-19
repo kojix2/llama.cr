@@ -161,7 +161,7 @@ describe Llama::Batch do
 
     it "allows a borrowed embedding batch with an explicit dimension" do
       owner = Llama::Batch.new(1, 4)
-      borrowed = Llama::Batch.new(owner.to_unsafe, embedding_dimension: 4)
+      borrowed = Llama::Batch.new(owner.to_unsafe, n_seq_max: 8, embedding_dimension: 4)
       borrowed.set_embedding(0, [1.0_f32, 2.0_f32, 3.0_f32, 4.0_f32])
       owner.to_unsafe.embd[3].should eq(4.0_f32)
       borrowed.close
@@ -184,6 +184,26 @@ describe Llama::Batch do
       expect_raises(ArgumentError, "Batch is not embedding-based") do
         batch.set_embedding(0, [0.0_f32])
       end
+    end
+  end
+
+  it "keeps a borrowed batch within its owner's capacity and lifetime" do
+    borrowed = Llama::Batch.open(1, n_seq_max: 1) do |owner|
+      view = owner.borrow
+      view.set_token(0, 2, seq_ids: [0, 1])
+      owner.to_unsafe.n_seq_id[0].should eq(1)
+      view.with_native_handle { expect_raises(Llama::BusyError) { owner.close } }
+      view
+    end
+
+    borrowed.closed?.should be_true
+    expect_raises(Llama::ClosedError) { borrowed.n_tokens }
+  end
+
+  it "requires sequence capacity before mutating externally supplied storage" do
+    Llama::Batch.open(1) do |owner|
+      view = Llama::Batch.new(owner.to_unsafe)
+      expect_raises(ArgumentError, "Sequence capacity is unknown") { view.set_token(0, 2) }
     end
   end
 

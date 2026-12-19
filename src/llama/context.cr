@@ -621,35 +621,33 @@ module Llama
     # Raises:
     # - Llama::Batch::Error on error
     def encode(batch : LibLlama::LlamaBatch | Batch) : Int32
-      batch_ptr = batch.is_a?(Batch) ? batch.to_unsafe : batch
-      result = LibLlama.llama_encode(unsafe_handle!, batch_ptr)
+      with_batch_handle(batch) do |handle, batch_ptr, capacity|
+        validate_batch_for_decode!(handle, batch_ptr, capacity)
+        result = LibLlama.llama_encode(handle, batch_ptr)
 
-      if result < 0
-        error_msg = Llama.format_error(
-          "Failed to encode batch",
-          result,
-          "batch size: #{batch_ptr.n_tokens}"
-        )
-        raise Batch::Error.new(error_msg)
+        if result < 0
+          error_msg = Llama.format_error(
+            "Failed to encode batch",
+            result,
+            "batch size: #{batch_ptr.n_tokens}"
+          )
+          raise Batch::Error.new(error_msg)
+        end
+
+        result
       end
-
-      result
     end
 
     # Processes an encoder batch and requires native encoding to succeed.
     # :nodoc:
     def encode!(batch : LibLlama::LlamaBatch | Batch) : Nil
-      batch_ptr = batch.is_a?(Batch) ? batch.to_unsafe : batch
-      validate_batch_for_decode!(batch_ptr, n_batch.to_i, n_ctx_seq.to_i)
-      result = LibLlama.llama_encode(unsafe_handle!, batch_ptr)
-      return if result == 0
+      with_batch_handle(batch) do |handle, batch_ptr, capacity|
+        validate_batch_for_decode!(handle, batch_ptr, capacity)
+        result = LibLlama.llama_encode(handle, batch_ptr)
+        return if result == 0
 
-      raise DecodeError.new(
-        "llama_encode",
-        result,
-        DecodeError.reason_for(result),
-        batch_ptr.n_tokens
-      )
+        raise DecodeError.new("llama_encode", result, DecodeError.reason_for(result), batch_ptr.n_tokens)
+      end
     end
 
     # Processes a batch of tokens with the decoder part of the model
@@ -667,20 +665,19 @@ module Llama
     # Raises:
     # - Llama::Batch::Error on error
     def decode(batch : LibLlama::LlamaBatch | Batch) : Int32
-      batch_ptr = batch.is_a?(Batch) ? batch.to_unsafe : batch
+      with_batch_handle(batch) do |handle, batch_ptr, capacity|
+        result = decode_native(handle, batch_ptr, capacity)
+        if result < 0
+          error_msg = Llama.format_error(
+            "Failed to decode batch",
+            result,
+            "batch size: #{batch_ptr.n_tokens}"
+          )
+          raise Batch::Error.new(error_msg)
+        end
 
-      result = decode_native(batch_ptr)
-
-      if result < 0
-        error_msg = Llama.format_error(
-          "Failed to decode batch",
-          result,
-          "batch size: #{batch_ptr.n_tokens}"
-        )
-        raise Batch::Error.new(error_msg)
+        result
       end
-
-      result
     end
 
     # Processes a batch and requires native decoding to succeed.
@@ -690,30 +687,37 @@ module Llama
     # Higher-level generation and embedding algorithms should use this method so
     # they never sample or read outputs after an incomplete decode.
     def decode!(batch : LibLlama::LlamaBatch | Batch) : Nil
-      batch_ptr = batch.is_a?(Batch) ? batch.to_unsafe : batch
-      result = decode_native(batch_ptr)
-      return if result == 0
+      with_batch_handle(batch) do |handle, batch_ptr, capacity|
+        result = decode_native(handle, batch_ptr, capacity)
+        return if result == 0
 
-      raise DecodeError.new(
-        "llama_decode",
-        result,
-        DecodeError.reason_for(result),
-        batch_ptr.n_tokens
-      )
-    end
-
-    private def decode_native(batch : LibLlama::LlamaBatch) : Int32
-      validate_batch_for_decode!(batch, n_batch.to_i, n_ctx_seq.to_i)
-      LibLlama.llama_decode(unsafe_handle!, batch)
-    end
-
-    private def validate_batch_for_decode!(batch : LibLlama::LlamaBatch, batch_size : Int32, context_size : Int32) : Nil
-      validate_batch_token_count!(batch, batch_size)
-      if !causal_attention? && batch.n_tokens > n_ubatch
-        raise Batch::Error.new("Non-causal attention requires the batch to fit in one micro-batch (#{batch.n_tokens} tokens > #{n_ubatch})")
+        raise DecodeError.new("llama_decode", result, DecodeError.reason_for(result), batch_ptr.n_tokens)
       end
-      validate_batch_positions!(batch, context_size)
-      validate_batch_sequence_ids!(batch)
+    end
+
+    private def with_batch_handle(batch : LibLlama::LlamaBatch | Batch, & : LibLlama::LlamaContext*, LibLlama::LlamaBatch, Int32? -> T) : T forall T
+      with_native_handle do |handle|
+        if batch.is_a?(Batch)
+          batch.with_native_handle { |batch_ptr| yield handle, batch_ptr, batch.n_seq_max }
+        else
+          yield handle, batch, nil
+        end
+      end
+    end
+
+    private def decode_native(handle : LibLlama::LlamaContext*, batch : LibLlama::LlamaBatch, capacity : Int32?) : Int32
+      validate_batch_for_decode!(handle, batch, capacity)
+      LibLlama.llama_decode(handle, batch)
+    end
+
+    private def validate_batch_for_decode!(handle : LibLlama::LlamaContext*, batch : LibLlama::LlamaBatch, capacity : Int32?) : Nil
+      validate_batch_token_count!(batch, LibLlama.llama_n_batch(handle).to_i)
+      micro_batch_size = LibLlama.llama_n_ubatch(handle)
+      if !LibLlama.llama_get_causal_attn(handle) && batch.n_tokens > micro_batch_size
+        raise Batch::Error.new("Non-causal attention requires the batch to fit in one micro-batch (#{batch.n_tokens} tokens > #{micro_batch_size})")
+      end
+      validate_batch_positions!(batch, LibLlama.llama_n_ctx_seq(handle).to_i)
+      validate_batch_sequence_ids!(batch, Math.min(capacity || Int32::MAX, LibLlama.llama_n_seq_max(handle).to_i))
       validate_batch_logits!(batch)
     end
 
@@ -753,11 +757,11 @@ module Llama
       end
     end
 
-    private def validate_batch_sequence_ids!(batch : LibLlama::LlamaBatch) : Nil
+    private def validate_batch_sequence_ids!(batch : LibLlama::LlamaBatch, max_sequences : Int32) : Nil
       if !batch.n_seq_id.null? && !batch.seq_id.null?
         batch.n_tokens.times do |i|
           n_seq = batch.n_seq_id[i]
-          if n_seq <= 0
+          if n_seq <= 0 || n_seq > max_sequences
             error_msg = Llama.format_error(
               "Invalid sequence ID count",
               -10,

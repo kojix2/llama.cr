@@ -22,6 +22,15 @@ describe Llama::Context do
     end
   end
 
+  it "checks the lifetime of a batch before decoding" do
+    Llama::Model.open(MODEL_PATH) do |model|
+      model.context do |context|
+        view = Llama::Batch.open(1, &.borrow)
+        expect_raises(Llama::ClosedError) { context.decode!(view) }
+      end
+    end
+  end
+
   it "forwards disabled MoE cache policy through typed context options" do
     Llama::Model.open(MODEL_PATH) do |model|
       options = Llama::ContextOptions.new(moe_cache_size: 0_u64)

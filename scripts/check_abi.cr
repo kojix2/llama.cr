@@ -104,6 +104,14 @@ C_PROBE = <<-'C'
       PRINT_OFFSET(llama_context_params, samplers);
       PRINT_OFFSET(llama_context_params, n_samplers);
       PRINT_OFFSET(llama_context_params, ctx_other);
+      PRINT_SIZE(llama_batch);
+      PRINT_OFFSET(llama_batch, n_tokens);
+      PRINT_OFFSET(llama_batch, token);
+      PRINT_OFFSET(llama_batch, embd);
+      PRINT_OFFSET(llama_batch, pos);
+      PRINT_OFFSET(llama_batch, n_seq_id);
+      PRINT_OFFSET(llama_batch, seq_id);
+      PRINT_OFFSET(llama_batch, logits);
       PRINT_SIZE(llama_embd);
       PRINT_OFFSET(llama_embd, data);
       PRINT_OFFSET(llama_embd, n_rows);
@@ -236,6 +244,14 @@ def crystal_layout : Hash(String, Int32)
     "llama_context_params.samplers"                      => offsetof(Llama::LibLlama::LlamaContextParams, @samplers),
     "llama_context_params.n_samplers"                    => offsetof(Llama::LibLlama::LlamaContextParams, @n_samplers),
     "llama_context_params.ctx_other"                     => offsetof(Llama::LibLlama::LlamaContextParams, @ctx_other),
+    "llama_batch.sizeof"                                 => sizeof(Llama::LibLlama::LlamaBatch),
+    "llama_batch.n_tokens"                               => offsetof(Llama::LibLlama::LlamaBatch, @n_tokens),
+    "llama_batch.token"                                  => offsetof(Llama::LibLlama::LlamaBatch, @token),
+    "llama_batch.embd"                                   => offsetof(Llama::LibLlama::LlamaBatch, @embd),
+    "llama_batch.pos"                                    => offsetof(Llama::LibLlama::LlamaBatch, @pos),
+    "llama_batch.n_seq_id"                               => offsetof(Llama::LibLlama::LlamaBatch, @n_seq_id),
+    "llama_batch.seq_id"                                 => offsetof(Llama::LibLlama::LlamaBatch, @seq_id),
+    "llama_batch.logits"                                 => offsetof(Llama::LibLlama::LlamaBatch, @logits),
     "llama_embd.sizeof"                                  => sizeof(Llama::LibLlama::LlamaEmbd),
     "llama_embd.data"                                    => offsetof(Llama::LibLlama::LlamaEmbd, @data),
     "llama_embd.n_rows"                                  => offsetof(Llama::LibLlama::LlamaEmbd, @n_rows),

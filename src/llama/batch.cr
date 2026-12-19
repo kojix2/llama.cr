@@ -1,10 +1,19 @@
 require "./batch/error"
 
 module Llama
+  private lib BatchAllocator
+    fun calloc(count : LibC::SizeT, size : LibC::SizeT) : Void*
+  end
+
   # Wrapper for the llama_batch structure
   # Provides methods for managing batches of tokens for efficient processing
   class Batch
     include NativeResource
+
+    private class Access
+      getter mutex = Mutex.new
+      property? busy = false
+    end
 
     # Creates a new Batch instance with the specified parameters
     #
@@ -35,33 +44,26 @@ module Llama
 
       @n_seq_max = n_seq_max
       @embedding_dimension = embd > 0 ? embd : nil
-      @handle = LibLlama.llama_batch_init(n_tokens, embd, n_seq_max)
-      # LlamaBatch is a value type. Assign n_tokens on the stored struct.
-      @handle.n_tokens = n_tokens
+      @handle = allocate_batch(n_tokens, embd, n_seq_max)
       @owned = true
-
-      unless allocated_buffers?
-        cleanup
-        error_msg = Llama.format_error(
-          "Failed to initialize batch",
-          -2, # Memory allocation error
-          "n_tokens: #{n_tokens}, embd: #{embd}"
-        )
-        raise Batch::Error.new(error_msg)
-      end
     end
 
     # Creates a new Batch instance from a raw llama_batch structure
     #
-    # Note: This constructor is intended for internal use.
-    # The batch created this way is not owned by this wrapper and will not be freed.
+    # The caller guarantees the lifetime and capacities of the native buffers.
+    # Supply n_seq_max to enable mutation. Use Batch#borrow for Crystal-owned
+    # buffers. Set owned only to transfer exclusive llama_batch_free ownership.
     def initialize(
       @handle : LibLlama::LlamaBatch,
-      @owned = false,
-      @n_seq_max : Int32 = 8,
+      owned = false,
+      @n_seq_max : Int32? = nil,
       @embedding_dimension : Int32? = nil,
     )
       @closed = false
+      @owned = false
+      if capacity = @n_seq_max
+        raise ArgumentError.new("n_seq_max must be positive") if capacity <= 0
+      end
       if dimension = @embedding_dimension
         raise ArgumentError.new("embedding_dimension must be positive") if dimension <= 0
         if unsafe_handle!.n_tokens.to_i64 * dimension.to_i64 > Int32::MAX
@@ -76,6 +78,31 @@ module Llama
         )
         raise Batch::Error.new(error_msg)
       end
+      @owned = owned
+    end
+
+    # Creates a non-owning view that shares this batch's lifetime and capacities.
+    def borrow : Batch
+      Batch.new(self)
+    end
+
+    # Creates a batch and closes it when the block exits.
+    def self.open(n_tokens : Int32, embd : Int32 = 0, n_seq_max : Int32 = 8, & : Batch -> T) : T forall T
+      batch = new(n_tokens, embd, n_seq_max)
+      yield batch
+    ensure
+      batch.try(&.close)
+    end
+
+    # :nodoc:
+    def initialize(owner : Batch)
+      @handle = owner.with_native_handle { |handle| handle }
+      @n_seq_max = owner.n_seq_max
+      @embedding_dimension = owner.embedding_dimension
+      @access = owner.access
+      @owner = owner
+      @owned = false
+      @closed = false
     end
 
     # Creates a new Batch for a single sequence of tokens.
@@ -100,7 +127,7 @@ module Llama
 
     # Returns the number of tokens in this batch
     def n_tokens : Int32
-      unsafe_handle!.n_tokens
+      with_native_handle(&.n_tokens)
     end
 
     # Adds multiple tokens to the batch
@@ -142,18 +169,13 @@ module Llama
     # - IndexError if the index is out of bounds
     # - Llama::Batch::Error if memory allocation fails
     def set_token(i : Int32, token : Int32, pos : Int32? = nil, seq_ids : Array(Int32)? = nil, logits : Bool? = nil)
-      if i < 0 || i >= unsafe_handle!.n_tokens
-        raise IndexError.new("Index out of bounds: #{i} (valid range: 0..#{unsafe_handle!.n_tokens - 1})")
+      with_native_handle do |handle|
+        validate_index!(handle, i)
+        raise ArgumentError.new("Batch is not token-based") if handle.token.null?
+        flag = set_row_metadata(handle, i, pos, seq_ids, logits)
+        handle.token[i] = token
+        flag
       end
-
-      if unsafe_handle!.token.null?
-        raise ArgumentError.new("Batch is not token-based")
-      end
-
-      # Set the token
-      unsafe_handle!.token[i] = token
-
-      set_row_metadata(i, pos, seq_ids, logits)
     end
 
     # Sets an embedding at the specified index
@@ -170,33 +192,19 @@ module Llama
     # - ArgumentError if the batch is not embedding-based
     # - Llama::Batch::Error if memory allocation fails
     def set_embedding(i : Int32, embedding : Array(Float32), pos : Int32? = nil, seq_ids : Array(Int32)? = nil, logits : Bool? = nil)
-      if i < 0 || i >= unsafe_handle!.n_tokens
-        raise IndexError.new("Index out of bounds: #{i} (valid range: 0..#{unsafe_handle!.n_tokens - 1})")
-      end
+      with_native_handle do |handle|
+        validate_index!(handle, i)
+        raise ArgumentError.new("Batch is not embedding-based") if handle.embd.null?
+        dimension = @embedding_dimension
+        raise ArgumentError.new("Embedding dimension is unknown for this borrowed batch") unless dimension
+        if embedding.size != dimension
+          raise ArgumentError.new("Embedding size must equal the allocated dimension (expected #{dimension}, got #{embedding.size})")
+        end
 
-      if unsafe_handle!.embd.null?
-        raise ArgumentError.new("Batch is not embedding-based")
+        flag = set_row_metadata(handle, i, pos, seq_ids, logits)
+        (handle.embd + i.to_i64 * dimension).copy_from(embedding.to_unsafe, dimension)
+        flag
       end
-
-      dimension = @embedding_dimension
-      unless dimension
-        raise ArgumentError.new("Embedding dimension is unknown for this borrowed batch")
-      end
-
-      if embedding.size != dimension
-        raise ArgumentError.new("Embedding size must equal the allocated dimension (expected #{dimension}, got #{embedding.size})")
-      end
-
-      # Copy the embedding values
-      offset = i.to_i64 * dimension.to_i64
-      if offset < 0 || offset + dimension > unsafe_handle!.n_tokens.to_i64 * dimension
-        raise IndexError.new("Embedding row offset is out of bounds")
-      end
-      dimension.times do |j|
-        unsafe_handle!.embd[offset + j] = embedding[j]
-      end
-
-      set_row_metadata(i, pos, seq_ids, logits)
     end
 
     # Factory methods for common batch creation patterns
@@ -223,37 +231,11 @@ module Llama
       batch = nil.as(Batch?)
       begin
         batch = Batch.new(tokens.size, 0, n_seq_max)
-        batch.unsafe_handle!.token.copy_from(tokens.to_unsafe, tokens.size)
-
-        # Set position, sequence ID, and logits flag for each token
-        tokens.size.times do |i|
-          # Set the position
-          batch.to_unsafe.pos[i] = i
-
-          # Set the sequence IDs
-          if seq_ids.nil? || seq_ids.empty?
-            batch.to_unsafe.n_seq_id[i] = 1
-            if batch.to_unsafe.seq_id[i].null?
-              raise Batch::Error.new("Sequence ID pointer is null at index #{i}")
-            end
-            batch.to_unsafe.seq_id[i][0] = 0
-          else
-            # Limit the number of sequence IDs to n_seq_max
-            num_seq_ids = Math.min(seq_ids.size, n_seq_max)
-            batch.to_unsafe.n_seq_id[i] = num_seq_ids
-
-            if batch.to_unsafe.seq_id[i].null?
-              raise Batch::Error.new("Sequence ID pointer is null at index #{i}")
-            end
-
-            num_seq_ids.times do |j|
-              batch.to_unsafe.seq_id[i][j] = seq_ids[j]
-            end
+        batch.with_native_handle do |handle|
+          handle.token.copy_from(tokens.to_unsafe, tokens.size)
+          tokens.size.times do |i|
+            batch.set_row_metadata(handle, i, i, seq_ids, !compute_logits_for_last || i == tokens.size - 1)
           end
-
-          # Set the logits flag
-          needs_logits = compute_logits_for_last ? (i == tokens.size - 1) : true
-          batch.to_unsafe.logits[i] = needs_logits ? 1_i8 : 0_i8
         end
 
         batch
@@ -326,25 +308,53 @@ module Llama
       end
     end
 
-    # Returns the raw pointer to the underlying llama_batch structure
+    # Returns the native batch value and its borrowed pointers.
+    # The caller must synchronize their use with close.
     def to_unsafe
       @handle
     end
 
-    private def allocated_buffers? : Bool
-      data_allocated = @embedding_dimension ? !@handle.embd.null? : !@handle.token.null?
-      data_allocated && !@handle.pos.null? && !@handle.n_seq_id.null? && !@handle.seq_id.null? && !@handle.logits.null?
+    private def allocate_batch(n_tokens : Int32, embd : Int32, n_seq_max : Int32) : LibLlama::LlamaBatch
+      batch = LibLlama::LlamaBatch.new(n_tokens: n_tokens)
+      begin
+        if embd > 0
+          batch.embd = allocate_buffer(Float32, n_tokens.to_i64 * embd)
+        else
+          batch.token = allocate_buffer(LibLlama::LlamaToken, n_tokens)
+        end
+        batch.pos = allocate_buffer(LibLlama::LlamaPos, n_tokens)
+        batch.n_seq_id = allocate_buffer(Int32, n_tokens)
+        batch.logits = allocate_buffer(Int8, n_tokens)
+        # A zeroed table keeps the null terminator valid if allocating a row fails.
+        batch.seq_id = allocate_buffer(Pointer(LibLlama::LlamaSeqId), n_tokens.to_i64 + 1)
+        n_tokens.times { |i| batch.seq_id[i] = allocate_buffer(LibLlama::LlamaSeqId, n_seq_max) }
+        batch
+      rescue ex
+        LibLlama.llama_batch_free(batch)
+        raise ex
+      end
     end
 
-    private def set_row_metadata(i : Int32, pos : Int32?, seq_ids : Array(Int32)?, logits : Bool?) : Int8?
-      handle = unsafe_handle!
-      handle.pos[i] = pos || i
+    private def allocate_buffer(type : T.class, count : Int) : T* forall T
+      buffer = BatchAllocator.calloc(count, sizeof(T)).as(T*)
+      raise Batch::Error.new("Failed to allocate batch storage") if buffer.null?
+      buffer
+    end
 
+    private def validate_index!(handle : LibLlama::LlamaBatch, i : Int32) : Nil
+      if i < 0 || i >= handle.n_tokens
+        raise IndexError.new("Index out of bounds: #{i} (valid range: 0..#{handle.n_tokens - 1})")
+      end
+    end
+
+    protected def set_row_metadata(handle : LibLlama::LlamaBatch, i : Int32, pos : Int32?, seq_ids : Array(Int32)?, logits : Bool?) : Int8?
+      capacity = @n_seq_max
+      raise ArgumentError.new("Sequence capacity is unknown for this raw batch") unless capacity
+      row = writable_sequence_row!(handle, i, logits)
       seq_ids = nil if seq_ids.try(&.empty?)
-      count = seq_ids ? Math.min(seq_ids.size, @n_seq_max) : 1
+      count = seq_ids ? Math.min(seq_ids.size, capacity) : 1
+      handle.pos[i] = pos || i
       handle.n_seq_id[i] = count
-      row = handle.seq_id[i]
-      raise Batch::Error.new("Sequence ID pointer is null at index #{i}") if row.null?
 
       if seq_ids
         count.times { |j| row[j] = seq_ids[j] }
@@ -355,16 +365,41 @@ module Llama
       handle.logits[i] = logits ? 1_i8 : 0_i8 unless logits.nil?
     end
 
-    # Returns whether this wrapper has been closed.
-    def closed? : Bool
-      @closed
+    private def writable_sequence_row!(handle : LibLlama::LlamaBatch, i : Int32, logits : Bool?) : LibLlama::LlamaSeqId*
+      if handle.pos.null? || handle.n_seq_id.null? || handle.seq_id.null? || (!logits.nil? && handle.logits.null?)
+        raise Batch::Error.new("Missing batch storage for row metadata")
+      end
+      row = handle.seq_id[i]
+      raise Batch::Error.new("Sequence ID pointer is null at index #{i}") if row.null?
+      row
     end
 
-    # Returns a checked batch value for internal wrapper use.
+    # Returns whether this wrapper has been closed.
+    def closed? : Bool
+      @closed || (@owner.try(&.closed?) || false)
+    end
+
+    # Returns a checked batch value. The pointers borrow the batch's lifetime.
     # :nodoc:
     def unsafe_handle! : LibLlama::LlamaBatch
       ensure_open!
       @handle
+    end
+
+    # Holds the batch and any owner open while using the batch value.
+    # :nodoc:
+    def with_native_handle(& : LibLlama::LlamaBatch -> T) : T forall T
+      handle = @access.mutex.synchronize do
+        handle_value = unsafe_handle!
+        raise BusyError.new(self.class.to_s) if @access.busy?
+        @access.busy = true
+        handle_value
+      end
+      begin
+        yield handle
+      ensure
+        @access.mutex.synchronize { @access.busy = false }
+      end
     end
 
     # Releases the underlying C resources for an owned batch.
@@ -377,15 +412,17 @@ module Llama
 
     # Releases native storage for an owned batch and closes this wrapper.
     def close : Nil
-      cleanup
-    end
-
-    private def cleanup
-      if @owned
-        LibLlama.llama_batch_free(to_unsafe)
-        @owned = false
+      @access.mutex.synchronize do
+        return if @closed
+        raise BusyError.new(self.class.to_s) if @access.busy?
+        if @owned
+          LibLlama.llama_batch_free(@handle)
+          @owned = false
+        end
+        @handle = LibLlama::LlamaBatch.new
+        @closed = true
+        @owner = nil
       end
-      @closed = true
     end
 
     # Frees the resources associated with this batch
@@ -396,7 +433,12 @@ module Llama
     @handle : LibLlama::LlamaBatch
     @owned : Bool
     @closed : Bool
-    @embedding_dimension : Int32?
+    @owner : Batch? = nil
+
+    # :nodoc:
+    getter n_seq_max : Int32?
+    protected getter embedding_dimension : Int32?
+    protected getter access : Access = Access.new
 
     # :nodoc:
     def clone
