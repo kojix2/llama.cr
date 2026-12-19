@@ -93,10 +93,18 @@ module Llama
     end
 
     def load(path : String) : Nil
-      if File.size(path) > SessionSnapshot::MAX_SERIALIZED_BYTES
-        raise StateCompatibilityError.new("session snapshot is too large")
+      limit = SessionSnapshot::MAX_SERIALIZED_BYTES
+      serialized = File.open(path) do |file|
+        if file.size > limit
+          raise StateCompatibilityError.new("session snapshot is too large")
+        end
+        buffer = IO::Memory.new
+        if IO.copy(file, buffer, limit + 1) > limit
+          raise StateCompatibilityError.new("session snapshot is too large")
+        end
+        buffer.to_s
       end
-      restore(SessionSnapshot.from_json(File.read(path)))
+      restore(SessionSnapshot.from_json(serialized))
     rescue JSON::ParseException
       raise StateCompatibilityError.new("invalid session snapshot JSON")
     end
