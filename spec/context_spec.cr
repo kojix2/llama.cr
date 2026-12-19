@@ -31,6 +31,23 @@ describe Llama::Context do
     end
   end
 
+  it "copies logits that remain available after the context closes" do
+    copy, token_count = Llama::Model.open(MODEL_PATH) do |model|
+      model.context do |context|
+        batch = Llama::Batch.from_tokens(model.vocab.tokenize("Hello"))
+        begin
+          context.decode!(batch)
+          {context.logits_copy, model.vocab.n_tokens}
+        ensure
+          batch.close
+        end
+      end
+    end
+
+    copy.try(&.size).should eq(token_count)
+    copy.try(&.all?(&.finite?)).should be_true
+  end
+
   it "forwards disabled MoE cache policy through typed context options" do
     Llama::Model.open(MODEL_PATH) do |model|
       options = Llama::ContextOptions.new(moe_cache_size: 0_u64)

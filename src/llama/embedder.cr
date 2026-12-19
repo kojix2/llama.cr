@@ -15,7 +15,7 @@ module Llama
       raise EmbeddingError.new("Pooling::None produces token vectors; use Context#get_embeddings_ith for token-level embeddings") if @pooling.none?
       raise EmbeddingError.new("model has neither an encoder nor a decoder") unless @model.has_encoder? || @model.has_decoder?
 
-      @dimension = @model.n_embd_out
+      @dimension = @model.sequence_embedding_dimension(@pooling.to_native)
       raise EmbeddingError.new("model reports an invalid output embedding dimension: #{@dimension}") if @dimension <= 0
 
       @mutex = Mutex.new

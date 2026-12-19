@@ -49,4 +49,13 @@ describe Llama::Embedder do
     end
     model.close
   end
+
+  it "copies only the native score count for rank pooling" do
+    Llama::Model.open(MODEL_PATH) do |model|
+      model.embedder(pooling: Llama::Pooling::Rank) do |embedder|
+        embedder.dimension.should eq(model.n_cls_out)
+        embedder.embed("hello").size.should eq(embedder.dimension)
+      end
+    end
+  end
 end

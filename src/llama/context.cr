@@ -822,6 +822,21 @@ module Llama
       ptr.null? ? nil : ptr
     end
 
+    # Copies logits for the requested output. Backend sampling returns one
+    # value per candidate rather than one per vocabulary entry.
+    def logits_copy(i : Int32 = -1) : Array(Float32)?
+      with_native_handle do |handle|
+        sampled = LibLlama.llama_get_sampled_logits_ith(handle, i)
+        unless sampled.null?
+          count = LibLlama.llama_get_sampled_logits_count_ith(handle, i)
+          return Array(Float32).new(count) { |j| sampled[j] }
+        end
+
+        ptr = LibLlama.llama_get_logits_ith(handle, i)
+        ptr.null? ? nil : Array(Float32).new(@model.vocab.n_tokens) { |j| ptr[j] }
+      end
+    end
+
     # Gets the logits for the latest output token.
     #
     # Returns:
@@ -1277,7 +1292,8 @@ module Llama
         ptr = LibLlama.llama_get_embeddings_seq(handle, seq_id)
         return if ptr.null?
 
-        Array(Float32).new(@model.n_embd_out) { |i| ptr[i] }
+        pooling = LibLlama.llama_pooling_type(handle)
+        Array(Float32).new(@model.sequence_embedding_dimension(pooling)) { |i| ptr[i] }
       end
     end
 

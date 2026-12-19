@@ -463,6 +463,10 @@ batch. The view shares the owner's lifetime and buffer capacities. When
 wrapping an external `LibLlama::LlamaBatch`, supply its actual `n_seq_max` for
 mutation and keep the native buffers alive for the whole operation.
 
+Use `Context#logits_copy` when the result needs to outlive the next native call.
+`Context#logits`, `Context#logits_ith`, and `to_unsafe` expose borrowed pointers
+whose lifetime and synchronization are the caller's responsibility.
+
 `Llama.check_compatibility!` is an opt-in check of the version reported by the
 library. Stable packages report `1.2.0`. The official `b13368` release archives
 report `1.2.0-dev`. Use the package pin and ABI checks when you need to verify

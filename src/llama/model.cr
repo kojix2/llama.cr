@@ -253,10 +253,15 @@ module Llama
       with_native_handle { |handle| LibLlama.llama_model_decoder_start_token(handle) }
     end
 
-    # Returns the number of classifier outputs (only valid for classifier models)
-    # Returns 0 for non-classifier models
+    # Returns the number of scores in a rank-pooled output.
     def n_cls_out : UInt32
-      LibLlama.llama_model_n_cls_out(unsafe_handle!)
+      with_native_handle { |handle| LibLlama.llama_model_n_cls_out(handle) }
+    end
+
+    # The native RANK pooling buffer contains classifier scores per sequence.
+    # :nodoc:
+    def sequence_embedding_dimension(pooling : LibLlama::LlamaPoolingType) : Int32
+      pooling.rank? ? n_cls_out.to_i : n_embd_out
     end
 
     # Returns the classifier label by index
